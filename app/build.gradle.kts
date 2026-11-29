@@ -16,6 +16,7 @@ android {
         applicationId = "com.lanbing.smsforwarder"
         minSdk = 23
         targetSdk = 34
+        multiDexEnabled = true
 
         // 1) 优先读取 Gradle property，再读取环境变量；没有时回退到默认值
         val versionNameFromProp = (project.findProperty("VERSION_NAME") ?: System.getenv("VERSION_NAME"))?.toString()
@@ -105,6 +106,7 @@ android {
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
@@ -209,6 +211,10 @@ dependencies {
 
     // Networking
     implementation("com.squareup.okhttp3:okhttp:$okhttpVersion")
+    // Offline QR scanning/generation. Desugaring retains Android 6 support with current ZXing core.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("com.google.zxing:core:3.5.3")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     // Lightweight GCM supports Bark's UTF-8 IV on Android without global provider changes.
     implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
 

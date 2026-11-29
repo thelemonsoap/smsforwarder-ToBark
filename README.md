@@ -1,4 +1,4 @@
-> v3.1.1：传输页顶栏显示绿色圆角方块 LocalSend 图标与“LocalSend文件传输”，保留短信转发状态。发送与接收合并为“传输”，进入后在顶部的小长条切换“发送／接收”。底栏图标尺寸一致，页面提示“对方设备需安装 LocalSend 或支持相关协议”。
+> v3.1.2：修复 Android 加密连接授权及自签证书读取问题，补充启动自检、扫码连接与接收二维码。保留“传输”入口、顶部收发切换、绿色圆角 LocalSend 图标和短信转发状态。升级后局域网设备证书会更新，需重新核对；Bark 密钥和原有配置继续沿用。
 
 > v3.0.1 安全升级（内部版本 28）：Bark 通道改为 AES-256-GCM 端到端加密，缺少密钥时停止发送。升级前请阅读 [配置与升级说明](V3_UPGRADE_GUIDE.txt)。Android 与 iPhone Bark 必须配置同一密钥；系统备份已禁用。企业机器人通道不具备此加密。
 
@@ -6,17 +6,19 @@
 
 基于 [SmsForwarder.cn / smsforwarder](https://github.com/Lucian-Wang/smsforwarder) 修改的非官方 Android 开源增强分支，修改基础为 v2.9.8，由 [thelemonsoap](https://github.com/thelemonsoap) 维护。原项目曾使用 `huahaotech/smsforwarder.cn` 地址，GitHub 当前 Fork 关联以上方上游仓库为准。
 
-**当前版本：3.1.1-bark.30，内部版本号 versionCode：30，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通；Android 真机与 iPhone 联调仍需安装后确认。**
+**当前版本：3.1.2-bark.31，内部版本号 versionCode：31，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通；Android 17 硬件密钥库与 iPhone 联调仍需安装后确认。**
 
-[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.1.1-bark.30.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
+[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.1.2-bark.31.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
 
 ## 页面介绍
 
 以下为本版原生 Compose 页面在本机测试中的渲染，使用示例数据，不代表真机实拍。
 
-<img src="docs/images/v3.1.1-send.png" width="270" alt="LocalSend 发送：媒体、文本、文件、文件夹与附近设备"> <img src="docs/images/v3.1.1-receive.png" width="270" alt="LocalSend 接收：设备名称、接收开关与保存位置"> <img src="docs/images/v3.1.0-bark-import.png" width="270" alt="Bark 配置导入：必填名称与 Key 用途确认">
+<img src="docs/images/v3.1.2-send.png" width="270" alt="LocalSend 发送：四类内容、扫码连接与手动连接"> <img src="docs/images/v3.1.2-receive.png" width="270" alt="LocalSend 接收：接收开关、二维码与保存位置"> <img src="docs/images/v3.1.2-receive-qr.png" width="270" alt="接收二维码：本机地址、证书指纹与适用范围">
 
-传输页顶部用小长条切换发送与接收；发送模式提供四种内容入口，可选择多个接收设备；对方确认后通过 HTTPS 传输。接收页可修改设备名称、选择保存目录并查看刚收到的内容。Bark 配置先遮蔽密钥，用户确认并命名后才添加通道。
+<img src="docs/images/v3.1.0-bark-import.png" width="270" alt="Bark 配置导入：必填名称与 Key 用途确认">
+
+传输页顶部用小长条切换发送与接收；发送模式提供四种内容入口，可选择多个接收设备，也可扫码或输入 IP；对方确认后通过 HTTPS 传输。接收页可修改设备名称、显示接收二维码、选择保存目录并查看刚收到的内容。Bark 配置先遮蔽密钥，用户确认并命名后才添加通道。
 
 ## 功能
 
@@ -28,7 +30,7 @@
 - 电量按 10% 阶段提醒，未充电状态显示为“使用”。移动信号使用 5 分钟波动过滤，通话期间及结束后 30 秒保持信号提醒静默，连接 Wi-Fi 时暂停 LTE／5G 检测。
 - 纯黑界面、设置二级菜单、底部 dock 滑块、统一圆角；真实背景模糊限顶栏与 dock 内。
 - 半透明黑色桌面小组件，按发送成功与服务状态事件更新，无定时刷新；磨砂采用静态纹理，不包含壁纸实时模糊。
-- LocalSend 协议 v2：自动发现、手动 IP/端口连接、首次连接证书核对、记住设备、可选 PIN、传输进度、取消和重试未完成项目。
+- LocalSend 协议 v2：自动发现、手动 IP/端口及扫码连接、接收二维码、首次连接证书核对、记住设备、可选 PIN、进度、取消和重试未完成项目。
 - 媒体保持原文件，文件夹保留相对层级；可选 ZIP 保留空目录。Android 系统分享菜单可将内容交给本应用发送。
 - 文本接收支持查看、复制、另存和再次分享。Bark 链接或标注的服务器与 Key 可确认导入，名称必填，含义不明的 Key 需要手动选择用途。
 
@@ -47,11 +49,11 @@
 使用 JDK 17、仓库自带的 Gradle Wrapper 8.4，以及 Android SDK 34。版本集中在根目录 `gradle.properties`：
 
 ```properties
-barkVersionName=3.1.1
-barkVersionCode=30
+barkVersionName=3.1.2
+barkVersionCode=31
 ```
 
-以上配置生成 3.1.1-bark.30。后续版本的内部编号必须大于 30；这个编号同时用于 Bark 后缀和 Android 内部版本号。
+以上配置生成 3.1.2-bark.31。后续版本的内部编号必须大于 31；这个编号同时用于 Bark 后缀和 Android 内部版本号。
 
 本机恢复自己保存的原签名备份后运行：
 
@@ -66,6 +68,10 @@ bash ./gradlew :app:testDebugUnitTest :app:lintBark :app:assembleBark
 本仓库是个人维护的增强分支，非上游官方发行版。保留原项目著作权、MIT 许可及第三方组件的许可说明，详见 [LICENSE.txt](LICENSE.txt) 和 `app/src/main/assets/` 中的许可文件。
 
 LocalSend 功能为本应用对[公开协议](https://github.com/localsend/protocol)的独立 Kotlin 实现。官方单色图标取自 LocalSend v1.19.0，并根据本应用 dock 配色着色；素材采用 [Apache License 2.0](https://github.com/localsend/localsend/blob/v1.19.0/LICENSE)，许可随源码与应用提供。此版本并非 LocalSend 官方客户端。
+
+二维码使用 ZXing Android Embedded 4.3.0 与 ZXing Core 3.5.3，在本机识别，不上传相机画面；Apache License 2.0 和版权声明随应用提供。接收连接码是本应用扩展格式，也支持扫描 HTTPS 局域网根地址码。官方客户端可通过自动发现或手动 IP 连接；二维码兼容范围见分享指南。
+
+Android 6 兼容运行库 `desugar_jdk_libs 2.0.4` 采用 GNU GPL v2 with Classpath Exception，其对应源码、构建文件和许可附于 [third_party/](third_party/README.md)。
 
 签名私钥、签名密码、个人 Bark 设备 Key 和个人配置保存在本机或 GitHub Secrets 中。构建脚本中的证书 SHA-256 是公开指纹，用于核对覆盖升级所需的同一签名。
 

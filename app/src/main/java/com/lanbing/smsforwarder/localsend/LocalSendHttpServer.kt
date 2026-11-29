@@ -41,7 +41,8 @@ class LocalHttpRequest(
 class LocalSendHttpServer(
     context: SSLContext, requestedPort: Int = LocalSendProtocol.PORT,
     private val onRequest: (LocalHttpRequest) -> LocalHttpResponse,
-    private val allowAddress: (InetAddress) -> Boolean = LocalSendProtocol::isLocal
+    private val allowAddress: (InetAddress) -> Boolean = LocalSendProtocol::isLocal,
+    allowedProtocols: List<String> = listOf("TLSv1.3", "TLSv1.2")
 ) : Closeable {
     private val executor = ThreadPoolExecutor(2, 8, 30, TimeUnit.SECONDS,
         ArrayBlockingQueue(16), { task -> Thread(task, "localsend-http").apply { isDaemon = true } },
@@ -58,7 +59,10 @@ class LocalSendHttpServer(
             catch (_: java.net.BindException) { }
         }
         listener = created ?: throw IOException("局域网端口被占用")
-        listener.enabledProtocols = listener.supportedProtocols.filter { it == "TLSv1.2" || it == "TLSv1.3" }.toTypedArray()
+        listener.enabledProtocols = listener.supportedProtocols.filter { it in allowedProtocols && it in listOf("TLSv1.2", "TLSv1.3") }.toTypedArray()
+        // The identity is a signing key. TLS 1.2 ECDHE and TLS 1.3 authenticate by signature;
+        // legacy static-RSA suites would instead need private-key decryption authorization.
+        listener.enabledCipherSuites = LocalSendTls.signingCipherSuites(listener.enabledCipherSuites)
         listener.wantClientAuth = true
     }
     fun start() {

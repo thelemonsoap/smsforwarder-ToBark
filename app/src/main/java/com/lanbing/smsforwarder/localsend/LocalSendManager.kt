@@ -43,6 +43,7 @@ class LocalSendManager internal constructor(
     private var receiver: LocalSendReceiver? = null
     private var multicast: MulticastSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
+    private var discoveryJob: Job? = null
     private val probing = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
     private val outgoingCalls = java.util.Collections.newSetFromMap(ConcurrentHashMap<Call, Boolean>())
     private var outgoingJob: Job? = null
@@ -57,6 +58,8 @@ class LocalSendManager internal constructor(
     private fun patch(change: (LocalSendState) -> LocalSendState) = synchronized(stateLock) { _state.value = change(_state.value) }
     private fun error(message: String?) { patch { it.copy(error = message, busy = false) } }
     fun clearError() = error(null)
+    fun showError(message: String) = error(message)
+    fun consumePreferredPeer(id: String) { patch { if (it.preferredPeerId == id) it.copy(preferredPeerId = null) else it } }
     private fun consent() = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE).getBoolean(Constants.PREF_PRIVACY_AGREED, false)
     private fun trusted(fingerprint: String) = prefs.contains("trusted_$fingerprint")
     fun pinValue(): String = prefs.getString("pin", null) ?: (100000 + java.security.SecureRandom().nextInt(900000)).toString().also { prefs.edit().putString("pin", it).apply() }
@@ -77,7 +80,9 @@ class LocalSendManager internal constructor(
         screenVisible = value
         if (value) activate() else if (!_state.value.receiving && outgoingJob?.isActive != true) stopNetwork()
     }
-    fun activate() { scope.launch { try { startBlocking() } catch (_: Exception) { error("无法启动局域网分享，请检查系统密钥库和端口") } } }
+    fun activate() { scope.launch { try { startBlocking() }
+        catch (e: LocalSendTls.IdentityUnavailable) { error(e.message) }
+        catch (_: Exception) { error("无法启动局域网分享，请检查系统密钥库和端口") } } }
     @Synchronized internal fun startBlocking() {
         check(consent()) { "需要同意隐私政策" }
         if (server != null) return
@@ -88,7 +93,7 @@ class LocalSendManager internal constructor(
             { progress -> patch { it.copy(progress = progress) } },
             { entry, results -> patch { it.copy(results = results, history = (listOf(entry) + it.history).take(50)) }; saveHistory() })
         receiver = incoming
-        val created = LocalSendHttpServer(LocalSendTls.serverContext(ownIdentity), onRequest = { request ->
+        val created = LocalSendHttpServer(LocalSendTls.serverContext(ownIdentity), allowedProtocols = ownIdentity.protocols, onRequest = { request ->
             if (!consent()) throw LocalHttpError(403, "分享已停止")
             when {
                 request.path == "/api/localsend/v2/info" && request.method == "GET" -> LocalHttpResponse(200, info().toString())
@@ -122,6 +127,7 @@ class LocalSendManager internal constructor(
         .put("protocol", "https").put("download", false)
     private fun localInterfaces(): List<NetworkInterface> = runCatching {
         NetworkInterface.getNetworkInterfaces().toList().filter { net -> net.isUp && !net.isLoopback && net.inetAddresses.toList().any { it is Inet4Address && it.isSiteLocalAddress } }
+            .sortedBy { if (it.name.startsWith("wlan") || it.name.startsWith("wifi")) 0 else if (it.name.startsWith("en") || it.name.startsWith("eth")) 1 else 2 }
     }.getOrDefault(emptyList())
     private fun startDiscovery() {
         try {
@@ -134,8 +140,12 @@ class LocalSendManager internal constructor(
                 val buffer = ByteArray(8192)
                 while (multicast === socket && !socket.isClosed) {
                     val packet = DatagramPacket(buffer, buffer.size)
+                    try { socket.receive(packet) }
+                    catch (e: Exception) {
+                        if (!socket.isClosed) patch { it.copy(discoveryMessage = "局域网发现被系统或网络阻止，请检查网络权限、VPN 或使用扫码连接") }
+                        break
+                    }
                     try {
-                        socket.receive(packet)
                         if (!LocalSendProtocol.isLocal(packet.address)) continue
                         val json = JSONObject(String(packet.data, packet.offset, packet.length, Charsets.UTF_8))
                         val fingerprint = json.optString("fingerprint").lowercase()
@@ -143,10 +153,27 @@ class LocalSendManager internal constructor(
                         val port = json.optInt("port", LocalSendProtocol.PORT)
                         if (port !in 1..65535) continue
                         probe(packet.address.hostAddress!!, port, fingerprint, false)
-                    } catch (_: Exception) { if (socket.isClosed) break }
+                    } catch (_: Exception) { /* Ignore malformed discovery packets. */ }
+                }
+                synchronized(this@LocalSendManager) {
+                    if (multicast === socket) {
+                        socket.close(); multicast = null
+                        runCatching { multicastLock?.release() }; multicastLock = null
+                    }
                 }
             }
-        } catch (_: Exception) { error("自动发现不可用，仍可通过手动地址连接") }
+            discoveryJob?.cancel()
+            discoveryJob = scope.launch {
+                while (multicast === socket && !socket.isClosed) {
+                    delay(30_000)
+                    if (multicast === socket && !socket.isClosed) announce()
+                }
+            }
+        } catch (_: Exception) {
+            multicast?.close(); multicast = null
+            runCatching { multicastLock?.release() }; multicastLock = null
+            error("自动发现不可用，仍可通过扫码或手动地址连接")
+        }
     }
     fun refresh() {
         scope.launch {
@@ -160,7 +187,8 @@ class LocalSendManager internal constructor(
                 patch { s -> s.copy(peers = s.peers.filter { System.currentTimeMillis() - it.lastSeen < 120_000 },
                     addresses = localInterfaces().flatMap { net -> net.inetAddresses.toList().filterIsInstance<Inet4Address>().mapNotNull { it.hostAddress } }, error = null) }
                 announce()
-            } catch (_: Exception) { error("无法刷新附近设备，请检查网络连接") }
+            } catch (e: LocalSendTls.IdentityUnavailable) { error(e.message) }
+            catch (_: Exception) { error("无法刷新附近设备，请检查网络连接") }
         }
     }
     private fun announce() {
@@ -168,8 +196,10 @@ class LocalSendManager internal constructor(
             val socket = multicast ?: return@launch
             val data = info().put("announce", true).toString().toByteArray()
             localInterfaces().forEach { net -> runCatching {
-                socket.networkInterface = net
-                socket.send(DatagramPacket(data, data.size, InetAddress.getByName(LocalSendProtocol.GROUP), LocalSendProtocol.PORT))
+                synchronized(socket) {
+                    socket.networkInterface = net
+                    socket.send(DatagramPacket(data, data.size, InetAddress.getByName(LocalSendProtocol.GROUP), LocalSendProtocol.PORT))
+                }
             } }
         }
     }
@@ -184,7 +214,19 @@ class LocalSendManager internal constructor(
                 val authority = normalized.substringAfter("://").substringBefore('/')
                 val explicitPort = if (authority.startsWith('[')) authority.substringAfter(']', "").startsWith(':') else authority.contains(':')
                 probe(resolved.hostAddress!!, if (explicitPort) url.port else LocalSendProtocol.PORT, null, true)
-            } catch (_: Exception) { error("请输入同一网络内设备的 IP 地址，可附加端口；仅支持 HTTPS") }
+            } catch (e: LocalSendTls.IdentityUnavailable) { error(e.message) }
+            catch (_: Exception) { error("请输入同一网络内设备的 IP 地址，可附加端口；仅支持 HTTPS") }
+        }
+    }
+    fun connectQr(contents: String) {
+        val connection = try { LocalSendConnectCode.parse(contents) } catch (_: Exception) {
+            error("不是可用的加密设备连接码。请扫描本应用的接收码或 HTTPS 局域网地址码；对方需开启 HTTPS，Bark 地址不能用于连接。")
+            return
+        }
+        scope.launch {
+            try { startBlocking(); probe(connection.address, connection.port, connection.fingerprint, true) }
+            catch (e: LocalSendTls.IdentityUnavailable) { error(e.message) }
+            catch (_: Exception) { error("无法建立局域网连接，请检查网络和系统权限") }
         }
     }
     private fun probe(address: String, port: Int, expected: String?, showError: Boolean) {
@@ -196,14 +238,24 @@ class LocalSendManager internal constructor(
                 val own = identity ?: return@launch
                 val url = endpoint(address, port, "register")
                 val request = Request.Builder().url(url).post(info().toString().toRequestBody(JSON)).build()
-                LocalSendTls.client(own, expected).newCall(request).execute().use { response ->
+                val verified = java.util.concurrent.atomic.AtomicReference<X509Certificate>()
+                LocalSendTls.client(own, expected, onVerifiedPeer = verified::set).newCall(request).execute().use { response ->
                     require(response.isSuccessful)
-                    val cert = response.handshake?.peerCertificates?.firstOrNull() as? X509Certificate ?: throw IOException()
+                    // Response.handshake may hide self-signed certificates after platform chain
+                    // cleaning. Capture the verified leaf directly from the TLS session instead.
+                    val cert = verified.get() ?: throw IOException("Missing TLS identity")
                     val actual = LocalSendProtocol.digest(cert.encoded)
                     val json = readJson(response).put("port", port)
-                    if (server != null) addPeer(LocalSendProtocol.peer(json, address, actual))
+                    if (server != null) {
+                        addPeer(LocalSendProtocol.peer(json, address, actual))
+                        patch { it.copy(discoveryMessage = null, preferredPeerId = if (showError) key else it.preferredPeerId) }
+                    }
                 }
-            } catch (_: Exception) { if (showError) error("未能连接该设备，请检查地址、加密设置、防火墙和接收端是否已打开") }
+            } catch (e: Exception) {
+                val message = if (e is javax.net.ssl.SSLException) "发现了设备，但 HTTPS 连接未完成。请确认对方开启加密，并重试或扫码连接。"
+                    else "未能连接设备。请确认在同一网络、对方已打开 LocalSend，且局域网权限、VPN 与防火墙允许连接。"
+                if (showError) error(message) else patch { it.copy(discoveryMessage = message) }
+            }
             finally { probing.remove(key) }
         }
     }
@@ -243,7 +295,9 @@ class LocalSendManager internal constructor(
             if (!consent()) { error("请先同意应用隐私政策"); return }
             try { ContextCompat.startForegroundService(context, Intent(context, LocalSendTransferService::class.java)) }
             catch (_: Exception) { error("无法开启后台接收，请检查通知和后台运行设置"); return }
-            scope.launch { try { startBlocking(); patch { it.copy(receiving = true) } } catch (_: Exception) { error("无法开启局域网接收"); stopIfIdle() } }
+            scope.launch { try { startBlocking(); patch { it.copy(receiving = true) } }
+                catch (e: LocalSendTls.IdentityUnavailable) { error(e.message); stopIfIdle() }
+                catch (_: Exception) { error("无法开启局域网接收"); stopIfIdle() } }
         } else {
             patch { it.copy(receiving = false) }; receiver?.cancelByUser(); stopIfIdle()
         }
@@ -420,11 +474,12 @@ class LocalSendManager internal constructor(
         }
     }
     @Synchronized private fun stopNetwork() {
+        discoveryJob?.cancel(); discoveryJob = null
         receiver?.close(); receiver = null
         server?.close(); server = null
         multicast?.close(); multicast = null
         runCatching { multicastLock?.release() }; multicastLock = null
-        patch { it.copy(running = false, incoming = null, peers = emptyList()) }
+        patch { it.copy(running = false, incoming = null, peers = emptyList(), preferredPeerId = null) }
     }
     fun stop() {
         cancelled = true; outgoingCalls.forEach(Call::cancel); outgoingJob?.cancel(); outgoingJob = null

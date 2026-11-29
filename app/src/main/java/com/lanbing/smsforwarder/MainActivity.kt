@@ -2350,6 +2350,7 @@ fun PrivacyPolicyDialog(
                         Text("LocalSend 局域网分享", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
                         Text("进入分享页面时，会在局域网内发现设备并广播本机别名、型号、端口与证书标识。所选媒体、文本、文件及文件夹通过 HTTPS 直接传到您确认的设备，不经过本应用服务器。默认接收需要逐次同意；记住设备与自动接收均由您选择。", style = MaterialTheme.typography.bodyMedium, lineHeight = 20.sp)
                         Text("接收文件保存在本机应用目录、您授权的目录或相册。传输记录只保存设备别名、文件名称、大小和状态，不保存文本正文、PIN 或 Bark 加密密钥。Bark 配置文本只在您接受后询问导入，并要求命名与核对；导入不会自动发送。", style = MaterialTheme.typography.bodyMedium, lineHeight = 20.sp)
+                        Text("扫码连接只在点击时申请相机权限，画面在本机识别，不保存照片或上传。接收二维码仅含本机连接地址、端口、别名和证书指纹，不含 PIN、Bark 密钥或文件内容。", style = MaterialTheme.typography.bodyMedium, lineHeight = 20.sp)
                         
                         Spacer(modifier = Modifier.height(8.dp))
                         
@@ -2367,6 +2368,7 @@ fun PrivacyPolicyDialog(
                         PolicyBullet("通知权限：显示前台服务通知，让您知道服务正在运行")
                         PolicyBullet("读取手机状态权限：用于识别双卡手机的 SIM 卡信息和获取本机号码（可选）")
                         PolicyBullet("网络权限：用于转发到您配置的 Webhook，以及您主动开启的 LocalSend 局域网分享")
+                        PolicyBullet("相机权限：仅用于主动扫码连接，在本机识别二维码，不保存或上传画面（可选）")
                         PolicyBullet("前台服务权限：保持应用在后台稳定运行")
                         PolicyBullet("开机自启权限：让应用在开机后自动启动转发服务（可选）")
                         PolicyBullet("忽略电池优化权限：防止系统杀死后台服务（可选）")

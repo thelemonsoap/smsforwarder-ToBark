@@ -141,6 +141,8 @@ private fun mediaIcon(mime: String): ImageVector = when {
     val context = LocalContext.current
     val state by manager.state.collectAsState()
     var peerIds by remember { mutableStateOf(setOf<String>()) }
+    LaunchedEffect(state.preferredPeerId) { state.preferredPeerId?.let { peerIds = peerIds + it; manager.consumePreferredPeer(it) } }
+    val scan = rememberLocalSendScanner(manager)
     var textDialog by remember { mutableStateOf(false) }
     var text by remember { mutableStateOf("") }
     var manual by remember { mutableStateOf(false) }
@@ -188,7 +190,7 @@ private fun mediaIcon(mime: String): ImageVector = when {
                 TextButton(onClick = manager::refresh) { Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp)); Text("查找") }
             }
             Text("设备需要处在可互通的同一网络，并打开 LocalSend。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            if (!state.running) Text("正在准备 HTTPS 连接…", style = MaterialTheme.typography.bodySmall)
+            if (!state.running && state.error == null) Text("正在准备 HTTPS 连接…", style = MaterialTheme.typography.bodySmall)
             state.peers.forEach { peer ->
                 Row(Modifier.fillMaxWidth().toggleable(peer.id in peerIds, role = Role.Checkbox, onValueChange = { selected -> peerIds = if (selected) peerIds + peer.id else peerIds - peer.id }).padding(vertical = 7.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(if (peer.deviceType == "mobile") Icons.Outlined.PhoneAndroid else Icons.Outlined.Computer, null, Modifier.size(27.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -196,7 +198,11 @@ private fun mediaIcon(mime: String): ImageVector = when {
                     Checkbox(peer.id in peerIds, null)
                 }
             }
-            if (state.peers.isEmpty() && state.running) Text("暂未发现设备，可刷新或手动输入地址。", style = MaterialTheme.typography.bodyMedium)
+            if (state.peers.isEmpty() && state.running) Text("暂未发现设备，可刷新、扫码或手动输入地址。", style = MaterialTheme.typography.bodyMedium)
+            state.discoveryMessage?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
+            OutlinedButton(onClick = scan, modifier = Modifier.fillMaxWidth().testTag("localsend-scan-connect")) {
+                Icon(Icons.Outlined.QrCodeScanner, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("扫码连接")
+            }
             OutlinedButton(onClick = { manual = true }, modifier = Modifier.fillMaxWidth()) { Icon(Icons.Outlined.AddLink, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("手动连接设备") }
         } }
         item {
@@ -257,6 +263,9 @@ private fun mediaIcon(mime: String): ImageVector = when {
 @Composable fun LocalSendReceivePage(manager: LocalSendManager, onSettings: () -> Unit, showHeading: Boolean = true) {
     val state by manager.state.collectAsState()
     var aliasDialog by remember { mutableStateOf(false) }
+    var showCode by remember { mutableStateOf(false) }
+    if (showCode) LocalSendReceiveCodeDialog(state, onDismiss = { showCode = false })
+    LaunchedEffect(state.incoming?.id) { if (state.incoming != null) showCode = false }
     var alias by remember(state.alias) { mutableStateOf(state.alias) }
     val context = LocalContext.current
     val destination = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let {
@@ -277,6 +286,9 @@ private fun mediaIcon(mime: String): ImageVector = when {
                 IconButton(onClick = { aliasDialog = true }) { Icon(Icons.Outlined.Edit, "修改设备名称") }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("允许接收", style = MaterialTheme.typography.titleMedium); Text("接收前会询问，可从通知中停止", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(state.receiving, manager::setReceiving) }
+            OutlinedButton(onClick = { manager.setReceiving(true); showCode = true }, modifier = Modifier.fillMaxWidth().testTag("localsend-show-receive-qr")) {
+                Icon(Icons.Outlined.QrCode2, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text(if (state.receiving) "显示接收二维码" else "开启接收并显示二维码")
+            }
             state.addresses.take(2).forEach { Text("$it:${state.port}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
             if (state.fingerprint.isNotEmpty()) SelectionContainer { Text("证书指纹：${state.fingerprint.chunked(8).joinToString(" ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } }

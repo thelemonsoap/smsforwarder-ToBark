@@ -20,6 +20,7 @@ fun OpenSourceNotice() {
     var showLicense by remember { mutableStateOf(false) }
     var showCryptoLicense by remember { mutableStateOf(false) }
     var showLocalSendLicense by remember { mutableStateOf(false) }
+    var showQrLicense by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("开源来源与修改说明", fontWeight = FontWeight.Bold)
         Text("本应用基于开源项目 SmsForwarder.cn v2.9.8 修改，为 Bark 兼容定制版本，非原项目官方发布版本。", style = MaterialTheme.typography.bodySmall)
@@ -31,6 +32,9 @@ fun OpenSourceNotice() {
         TextButton(onClick = { showCryptoLicense = true }) { Text("查看加密库许可") }
         Text("v3.1：内置 LocalSend 协议 v2 的局域网分享，支持媒体、文本、文件与文件夹。单色图标来自 LocalSend v1.19.0 官方素材 · LocalSend 贡献者 · Apache License 2.0；本应用为独立实现，非 LocalSend 官方客户端。", style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { showLocalSendLicense = true }) { Text("查看 LocalSend 素材许可") }
+        Text("扫码与二维码：ZXing Android Embedded 4.3.0、ZXing Core 3.5.3 · Apache License 2.0。扫码仅在本机识别。", style = MaterialTheme.typography.bodySmall)
+        Text("Android 6 兼容运行库：desugar_jdk_libs 2.0.4 · GNU GPL v2 with Classpath Exception。许可与来源附于二维码组件许可。", style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { showQrLicense = true }) { Text("查看二维码组件许可") }
         Text("查看原项目源码", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/huahaotech/smsforwarder.cn")))
         })
@@ -56,5 +60,12 @@ fun OpenSourceNotice() {
             text = { SelectionContainer { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text("Source: https://github.com/localsend/localsend/tree/v1.19.0/app/assets/img\nThe white logo is tinted to match this application's dock.\n\n" + license, style = MaterialTheme.typography.bodySmall)
             } } }, confirmButton = { TextButton(onClick = { showLocalSendLicense = false }) { Text("关闭") } })
+    }
+    if (showQrLicense) {
+        val license = remember { context.assets.open("zxing_license.txt").bufferedReader().use { it.readText() } }
+        AlertDialog(onDismissRequest = { showQrLicense = false }, title = { Text("ZXing · Apache License 2.0") },
+            text = { SelectionContainer { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text(license, style = MaterialTheme.typography.bodySmall)
+            } } }, confirmButton = { TextButton(onClick = { showQrLicense = false }) { Text("关闭") } })
     }
 }

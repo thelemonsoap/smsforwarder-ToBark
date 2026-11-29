@@ -57,5 +57,6 @@ data class LocalSendState(
     val destination: String = "应用内接收文件夹", val gallery: Boolean = true,
     val autoTrusted: Boolean = false, val pinEnabled: Boolean = false,
     val outboundPinRequired: LocalPeer? = null,
-    val trustedDevices: Map<String, String> = emptyMap(), val importRequest: BarkImportCandidate? = null
+    val trustedDevices: Map<String, String> = emptyMap(), val importRequest: BarkImportCandidate? = null,
+    val discoveryMessage: String? = null, val preferredPeerId: String? = null
 )

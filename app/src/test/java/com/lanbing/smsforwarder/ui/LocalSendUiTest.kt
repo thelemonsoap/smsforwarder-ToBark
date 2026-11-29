@@ -14,6 +14,7 @@ import androidx.compose.ui.unit.dp
 import com.lanbing.smsforwarder.Channel
 import com.lanbing.smsforwarder.ChannelType
 import com.lanbing.smsforwarder.localsend.LocalSendManager
+import com.lanbing.smsforwarder.localsend.LocalSendState
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -44,6 +45,7 @@ class LocalSendUiTest {
         }
     }
     private fun capture(name: String) {
+        rule.mainClock.advanceTimeBy(700)
         rule.waitForIdle()
         lateinit var image: Bitmap
         rule.runOnIdle {
@@ -100,6 +102,7 @@ class LocalSendUiTest {
         content(chrome = 1) { LocalSendTransferPage(manager, false, {}, {}) }
         listOf("媒体", "文本", "文件", "文件夹").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
         rule.onNodeWithText("手动连接设备").assertExists()
+        rule.onNodeWithTag("localsend-scan-connect").assertExists()
         capture("send-native")
     }
     @Test fun nativeReceivePageKeepsReceptionOffUntilEnabled() {
@@ -107,8 +110,19 @@ class LocalSendUiTest {
         manager.setAlias("我的 Android")
         content(chrome = 1) { LocalSendTransferPage(manager, true, {}, {}) }
         rule.onNodeWithText("允许接收").assertIsDisplayed()
+        rule.onNodeWithTag("localsend-show-receive-qr").assertExists()
         assertFalse(manager.state.value.receiving)
         capture("receive-native")
+    }
+    @Test fun receiveQrExplainsConnectionScopeAndKeepsThePinAndContentOut() {
+        val state = LocalSendState(alias = "我的 Android", running = true, receiving = true,
+            port = 53317, addresses = listOf("192.168.1.4"), fingerprint = "a".repeat(64), pinEnabled = true)
+        content { LocalSendReceiveCodeDialog(state, {}) }
+        rule.onNodeWithTag("localsend-receive-qr").assertIsDisplayed()
+        rule.onNodeWithText("192.168.1.4:53317").assertIsDisplayed()
+        rule.onNodeWithText("其他客户端需支持此设备连接码", substring = true).assertExists()
+        capture("receive-qr-native")
+        rule.onNodeWithText("复制连接地址").performScrollTo().assertIsDisplayed()
     }
     @Test fun mergedTransferPageSwitchesModesAndKeepsSelectedFiles() {
         val manager = manager()

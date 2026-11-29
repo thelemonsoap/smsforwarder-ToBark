@@ -70,7 +70,9 @@ class LocalSendSecurityTest {
             server.start()
             val request = Request.Builder().url("https://127.0.0.1:${server.port}/api/localsend/v2/register").post("{}".toRequestBody()).build()
             LocalSendTls.client(sender, receiver.fingerprint).newCall(request).execute().use { assertEquals(200, it.code) }
-            assertThrows(java.io.IOException::class.java) { LocalSendTls.client(sender, "0".repeat(64)).newCall(request).execute().close() }
+            val unverified = java.util.concurrent.atomic.AtomicReference<java.security.cert.X509Certificate>()
+            assertThrows(java.io.IOException::class.java) { LocalSendTls.client(sender, "0".repeat(64), onVerifiedPeer = unverified::set).newCall(request).execute().close() }
+            assertNull("A rejected pin must never be exposed as a verified identity", unverified.get())
             assertEquals(1, calls.get())
         }
         assertSame(original, HttpClient.instance)
@@ -80,6 +82,35 @@ class LocalSendSecurityTest {
         val request = LocalHttpRequest("POST", "/", emptyMap(), "127.0.0.1", "", ByteArrayInputStream(ByteArray(LocalSendProtocol.MAX_METADATA + 1)), null)
         val error = assertThrows(LocalHttpError::class.java) { request.json() }
         assertEquals(413, error.status)
+    }
+    @Test fun discoveryCanReadPeerIdentityAfterSelfSignedTlsHandshake() {
+        val receiver = identity("discovery-peer")
+        val sender = identity("discovery-client")
+        LocalSendHttpServer(LocalSendTls.serverContext(receiver), 0, onRequest = { LocalHttpResponse(200, "{}") }).use { server ->
+            server.start()
+            val request = Request.Builder().url("https://127.0.0.1:${server.port}/api/localsend/v2/info").get().build()
+            val verified = java.util.concurrent.atomic.AtomicReference<java.security.cert.X509Certificate>()
+            LocalSendTls.client(sender, receiver.fingerprint, onVerifiedPeer = verified::set).newCall(request).execute().use { response ->
+                assertEquals(200, response.code)
+                assertEquals("Discovery must retain the verified peer identity despite chain-cleaner behavior",
+                    receiver.fingerprint, LocalSendProtocol.digest(verified.get().encoded))
+            }
+        }
+    }
+
+    @Test fun loopbackSelfCheckProvesBothTlsRolesBeforeUsingAnIdentity() {
+        val own = identity("loopback-check")
+        val fingerprint = own.fingerprint
+        LocalSendTls.verifyIdentity(own)
+        assertEquals(listOf("TLSv1.3", "TLSv1.2"), own.protocols)
+        assertEquals(fingerprint, own.fingerprint)
+        assertEquals(own.protocols, LocalSendTls.client(own, fingerprint).connectionSpecs.single().tlsVersions!!.map { it.javaName })
+    }
+
+    @Test fun loopbackSelfCheckRejectsAnUnusablePrivateKeyWithoutDowngradingEncryption() {
+        val broken = LocalSendTls.Identity(identity("different-key").privateKey, identity("certificate").certificate)
+        assertThrows(LocalSendTls.IdentityUnavailable::class.java) { LocalSendTls.verifyIdentity(broken) }
+        assertTrue(LocalSendTls.signingCipherSuites(arrayOf("TLS_RSA_WITH_AES_128_GCM_SHA256", "SSL_RSA_WITH_3DES_EDE_CBC_SHA")).isEmpty())
     }
 
     companion object {
