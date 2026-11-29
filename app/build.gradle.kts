@@ -119,6 +119,8 @@ android {
         buildConfig = true
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    // Robolectric's ParcelFileDescriptor needs this JDK 17 reflection boundary for real SAF I/O.
+    testOptions.unitTests.all { it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED") }
 
     // 与下面的 Compose 版本保持一致
     composeOptions {

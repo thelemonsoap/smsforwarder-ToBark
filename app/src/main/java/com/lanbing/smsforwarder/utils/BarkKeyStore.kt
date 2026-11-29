@@ -14,6 +14,7 @@ import javax.crypto.spec.GCMParameterSpec
 object BarkKeyStore {
     private const val alias = "smsforwarder.bark.v3.secrets"
     private const val prefsName = "bark_encryption_keys_v3"
+    private const val activationPrefs = "bark_import_activation_v1"
 
     @Synchronized private fun wrappingKey(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
@@ -26,8 +27,10 @@ object BarkKeyStore {
         }.generateKey()
     }
 
-    fun read(context: Context, channelId: String): String? {
-        val value = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).getString(channelId, null) ?: return null
+    @Synchronized fun read(context: Context, channelId: String, includePending: Boolean = false): String? {
+        val prefs = context.getSharedPreferences(prefsName, Context.MODE_PRIVATE)
+        if (!includePending && isPending(context, channelId)) return null
+        val value = prefs.getString(channelId, null) ?: return null
         return try {
             open(value, "channel:$channelId").takeIf(BarkEncryption::isValidKey)
         } catch (_: Exception) {
@@ -36,11 +39,18 @@ object BarkKeyStore {
         }
     }
 
-    fun save(context: Context, channelId: String, key: String) {
+    @Synchronized fun save(context: Context, channelId: String, key: String, activate: Boolean = true) {
         require(BarkEncryption.isValidKey(key))
         val encrypted = seal(key, "channel:$channelId")
+        if (!activate) check(context.getSharedPreferences(activationPrefs, Context.MODE_PRIVATE).edit().putBoolean(channelId, true).commit())
         check(context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit()
             .putString(channelId, encrypted).commit())
+        if (activate) check(context.getSharedPreferences(activationPrefs, Context.MODE_PRIVATE).edit().remove(channelId).commit())
+    }
+
+    fun isPending(context: Context, channelId: String): Boolean = context.getSharedPreferences(activationPrefs, Context.MODE_PRIVATE).getBoolean(channelId, false)
+    @Synchronized fun markPending(context: Context, channelId: String) {
+        check(context.getSharedPreferences(activationPrefs, Context.MODE_PRIVATE).edit().putBoolean(channelId, true).commit())
     }
 
     private fun seal(value: String, purpose: String): String {
@@ -87,5 +97,6 @@ object BarkKeyStore {
 
     fun remove(context: Context, channelId: String) {
         context.getSharedPreferences(prefsName, Context.MODE_PRIVATE).edit().remove(channelId).apply()
+        context.getSharedPreferences(activationPrefs, Context.MODE_PRIVATE).edit().remove(channelId).apply()
     }
 }

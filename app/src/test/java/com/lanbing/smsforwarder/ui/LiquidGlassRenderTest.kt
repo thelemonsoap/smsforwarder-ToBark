@@ -92,7 +92,7 @@ class LiquidGlassRenderTest {
         launch()
         for (mode in listOf("light", "dark")) {
             rule.runOnIdle { prefs.edit().putString(GLASS_THEME_MODE, mode).commit() }
-            listOf("首页", "关键词", "通道", "设置", "日志").forEachIndexed { index, label ->
+            listOf("首页", "发送", "接收", "设置", "日志").forEachIndexed { index, label ->
                 nav(label).performClick()
                 rule.mainClock.advanceTimeBy(700)
                 nav(label).assertIsSelected()

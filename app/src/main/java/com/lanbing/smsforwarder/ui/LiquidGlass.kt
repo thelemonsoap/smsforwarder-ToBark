@@ -173,7 +173,7 @@ val LocalGlassInsets = staticCompositionLocalOf<PaddingValues> { PaddingValues(0
     onSelected: (Int) -> Unit,
     navigationInsets: WindowInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
 ) {
-    val labels = listOf("首页", "关键词", "通道", "设置", "日志")
+    val labels = listOf("首页", "发送", "接收", "设置", "日志")
     val icons = listOf(Icons.Outlined.Home, Icons.AutoMirrored.Outlined.Label, Icons.Outlined.Cloud, Icons.Outlined.Settings, Icons.Outlined.History)
     BoxWithConstraints(Modifier.fillMaxWidth().imePadding(), contentAlignment = Alignment.Center) {
         val sidePadding = if (maxWidth < 300.dp) 4.dp else 12.dp
@@ -201,7 +201,9 @@ val LocalGlassInsets = staticCompositionLocalOf<PaddingValues> { PaddingValues(0
                             .testTag("dock-tab-$index"),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)) {
-                            Icon(icons[index], contentDescription = null, tint = tint,
+                            if (index == 1 || index == 2) LocalSendIcon(receiving = index == 2, tint = tint,
+                                modifier = Modifier.size(30.dp).testTag("dock-icon-$index"))
+                            else Icon(icons[index], contentDescription = null, tint = tint,
                                 modifier = Modifier.size(30.dp).testTag("dock-icon-$index"))
                             Text(label, color = tint, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1,
                                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,

@@ -121,7 +121,7 @@ class DockInteractionTest {
         val middle = bounds("dock-slider").left
         assertTrue("Slider must travel between cells, not jump", middle > start + 2 && middle < destination - 2)
         rule.onAllNodesWithTag("dock-slider", useUnmergedTree = true).assertCountEquals(1)
-        rule.onNodeWithText("关键词").performClick()
+        rule.onNodeWithText("发送").performClick()
         rule.mainClock.advanceTimeBy(900)
         val end = bounds("dock-slider").left
         assertTrue(abs(end - bounds("dock-tab-1").left) <= 2 * density)

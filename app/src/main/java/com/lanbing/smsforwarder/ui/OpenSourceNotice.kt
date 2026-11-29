@@ -19,6 +19,7 @@ fun OpenSourceNotice() {
     val context = LocalContext.current
     var showLicense by remember { mutableStateOf(false) }
     var showCryptoLicense by remember { mutableStateOf(false) }
+    var showLocalSendLicense by remember { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text("开源来源与修改说明", fontWeight = FontWeight.Bold)
         Text("本应用基于开源项目 SmsForwarder.cn v2.9.8 修改，为 Bark 兼容定制版本，非原项目官方发布版本。", style = MaterialTheme.typography.bodySmall)
@@ -28,6 +29,8 @@ fun OpenSourceNotice() {
         Text("背景模糊：Haze 0.5.0 · Christopher Banes 及贡献者 · Apache License 2.0。许可文件随应用提供。", style = MaterialTheme.typography.bodySmall)
         Text("v3.0：Bark AES-256-GCM 端到端加密、系统密钥库保护、备份排除、阻止明文回退。加密库：Bouncy Castle Java 1.87。", style = MaterialTheme.typography.bodySmall)
         TextButton(onClick = { showCryptoLicense = true }) { Text("查看加密库许可") }
+        Text("v3.1：内置 LocalSend 协议 v2 的局域网分享，支持媒体、文本、文件与文件夹。单色图标来自 LocalSend v1.19.0 官方素材 · LocalSend 贡献者 · Apache License 2.0；本应用为独立实现，非 LocalSend 官方客户端。", style = MaterialTheme.typography.bodySmall)
+        TextButton(onClick = { showLocalSendLicense = true }) { Text("查看 LocalSend 素材许可") }
         Text("查看原项目源码", color = MaterialTheme.colorScheme.primary, modifier = Modifier.clickable {
             context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://github.com/huahaotech/smsforwarder.cn")))
         })
@@ -46,5 +49,12 @@ fun OpenSourceNotice() {
             text = { SelectionContainer { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
                 Text(license, style = MaterialTheme.typography.bodySmall)
             } } }, confirmButton = { TextButton(onClick = { showCryptoLicense = false }) { Text("关闭") } })
+    }
+    if (showLocalSendLicense) {
+        val license = remember { context.assets.open("localsend_license.txt").bufferedReader().use { it.readText() } }
+        AlertDialog(onDismissRequest = { showLocalSendLicense = false }, title = { Text("LocalSend · Apache License 2.0") },
+            text = { SelectionContainer { Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState())) {
+                Text("Source: https://github.com/localsend/localsend/tree/v1.19.0/app/assets/img\nThe white logo is tinted to match this application's dock.\n\n" + license, style = MaterialTheme.typography.bodySmall)
+            } } }, confirmButton = { TextButton(onClick = { showLocalSendLicense = false }) { Text("关闭") } })
     }
 }
