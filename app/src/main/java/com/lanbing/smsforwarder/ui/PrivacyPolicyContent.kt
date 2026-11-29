@@ -18,7 +18,7 @@ package com.lanbing.smsforwarder.ui
  */
 object PrivacyPolicyContent {
 
-    const val LAST_UPDATED = "2026年10月21日"
+    const val LAST_UPDATED = "2026年11月26日"
     const val APP_NAME = "短信转发助手"
     const val DEVELOPER = "华昊科技有限公司"
     const val CONTACT_EMAIL = "support@smsforwarder.cn"
@@ -39,7 +39,7 @@ object PrivacyPolicyContent {
 
     // 核心原则
     val CORE_PRINCIPLES = listOf(
-        "不上云：所有数据都在您的手机本地处理，不会上传到我们的服务器",
+        "本地处理：规则匹配在手机完成；Bark 推送的密文经指定服务器及苹果 APNs 中转",
         "不收集：不会收集您的个人信息、短信内容等敏感数据",
         "不追踪：不集成任何统计、分析或广告 SDK",
         "完全可控：所有权限和数据都由您自己掌控"
@@ -48,13 +48,13 @@ object PrivacyPolicyContent {
     // 短信内容说明
     const val SMS_CONTENT_TITLE = "短信内容（敏感信息）"
     const val SMS_CONTENT_PURPOSE = "用途：仅在您的手机本地用于匹配关键词规则和执行转发"
-    const val SMS_CONTENT_STORAGE = "存储：不会保存到任何服务器，仅在转发时临时处理"
+    const val SMS_CONTENT_STORAGE = "存储：失败短信保存在本机私有目录用于重试；中转服务器的数据保留由服务提供方决定"
     const val SMS_CONTENT_WARNING =
-        "重要：唯一会发送短信内容的情况是您主动配置了 Webhook 转发目标（如企业微信、钉钉、飞书或自定义 Webhook），应用会将短信直接发送到您指定的目标，不会经过我们的服务器。"
+        "配置转发后，Bark 通道会加密消息正文再发送到指定服务器，其他机器人通道会发送可读内容。加密不隐藏 IP、设备 Key、消息时间与长度。"
 
     // 配置信息
     const val CONFIG_TITLE = "配置信息"
-    const val CONFIG_DESC = "您设置的转发通道、关键词规则等配置信息保存在您手机的本地存储中，不会上传。"
+    const val CONFIG_DESC = "通道和规则保存在本机；Bark 加密密钥由 Android 系统密钥库保护且不导出。配置导出仍含推送地址与设备 Key，请妥善保管。应用禁用系统云备份并排除设备迁移数据。"
 
     // 转发日志
     const val LOG_TITLE = "转发日志"
@@ -83,7 +83,7 @@ object PrivacyPolicyContent {
         "转发通道和关键词配置",
         "转发历史日志",
         "应用设置",
-        "应用通知来源名称及去重哈希，不保存通知正文",
+        "应用通知来源名称及去重哈希；小组件可在本机加密保存最近推送正文，关闭正文显示会清除缓存，仅保留类型和发送时间",
         "信号提醒的最近稳定网络标识、数据 SIM 标识和时间，用于避免重复提醒",
         "信号静默的通话进行标志及结束后30秒截止时间，仅存本机，不含号码且不导出",
         "Wi-Fi连接后需要静默重建信号基准的运行标记，不含SSID或网络地址、不导出",
@@ -92,7 +92,7 @@ object PrivacyPolicyContent {
 
     const val STORAGE_SERVER_TITLE = "服务器存储"
     const val STORAGE_SERVER_DESC =
-        "我们没有服务器存储您的数据！应用是纯本地运行的工具，我们不收集、不存储、不上传任何用户数据。"
+        "应用未设置开发者数据收集接口。Bark 通道将密文发送到指定服务器，再经苹果 APNs 投递；服务器仍可看到设备 Key、IP、时间和消息长度。其他第三方机器人通道不支持此加密。"
 
     // 用户权利
     val USER_RIGHTS = listOf(
@@ -106,7 +106,7 @@ object PrivacyPolicyContent {
     const val THIRD_PARTY_WARNING =
         "关于转发目标：如果您配置了 Webhook 或其他第三方服务作为转发目标，短信内容会发送到该第三方。主动开启电话提醒后，当前来电号码（如已授权，通讯录匹配成功则仅显示姓名）、来电时间、SIM 卡标识和设备型号也会发送到您选择的通道。主动开启应用通知转发并授予通知访问权限后，您选择的应用通知名称、标题、正文、时间和设备型号也会发送到指定通道。主动开启信号提醒后，移动网络标识（LTE／5G）与数据 SIM 标识会发送到指定通道。主动开启通讯录姓名并授权后，匹配到的联系人姓名会替代通知中的对方号码发送；不会上传整本通讯录或保存姓名，原短信号码仍用于本机规则、去重、日志和失败重试。请您谨慎选择转发目标，并确保了解其隐私政策。我们不对第三方的数据处理负责。"
     const val THIRD_PARTY_SDK_TITLE = "第三方 SDK"
-    const val THIRD_PARTY_SDK_DESC = "当前版本未集成任何第三方 SDK（包括统计、广告、崩溃分析等）。"
+    const val THIRD_PARTY_SDK_DESC = "当前版本未集成统计、广告或崩溃上报 SDK。使用的开源网络和界面库不等同于数据收集服务。"
 
     // 政策更新
     const val POLICY_UPDATE = "我们可能会不时更新本隐私政策。重大变更时，我们会通过应用内通知或其他方式告知您。建议您定期查看本政策以了解最新信息。"

@@ -14,7 +14,7 @@ android {
 
     defaultConfig {
         applicationId = "com.lanbing.smsforwarder"
-        minSdk = 21
+        minSdk = 23
         targetSdk = 34
 
         // 1) 优先读取 Gradle property，再读取环境变量；没有时回退到默认值
@@ -76,6 +76,9 @@ android {
 
     buildTypes {
         debug {
+            applicationIdSuffix = ".bark.preview"
+            versionNameSuffix = "-preview"
+            manifestPlaceholders["appLabel"] = "短信转发助手 v3 测试版"
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -96,7 +99,8 @@ android {
             applicationIdSuffix = ".bark"
             versionNameSuffix = "-bark.$barkVersionCode"
             manifestPlaceholders["appLabel"] = "短信转发助手 Bark"
-            signingConfig = signingConfigs.getByName("bark")
+            if (!providers.gradleProperty("unsignedBark").isPresent) signingConfig = signingConfigs.getByName("bark")
+            else signingConfig = null
             matchingFallbacks += listOf("release")
         }
     }
@@ -148,6 +152,7 @@ android {
 // Never silently make a replacement signing key for a Bark release.
 tasks.matching { it.name == "preBarkBuild" || it.name == "validateSigningBark" }.configureEach {
     doFirst {
+        if (providers.gradleProperty("unsignedBark").isPresent) return@doFirst
         val config = android.signingConfigs.getByName("bark")
         check(config.storeFile?.isFile == true && !config.storePassword.isNullOrBlank() &&
             !config.keyAlias.isNullOrBlank() && !config.keyPassword.isNullOrBlank()) {
@@ -202,6 +207,8 @@ dependencies {
 
     // Networking
     implementation("com.squareup.okhttp3:okhttp:$okhttpVersion")
+    // Lightweight GCM supports Bark's UTF-8 IV on Android without global provider changes.
+    implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.12.2")
@@ -209,6 +216,7 @@ dependencies {
     debugImplementation("androidx.compose.ui:ui-test-manifest:1.6.1")
     testImplementation("org.json:json:20240303")
     testImplementation("com.squareup.okhttp3:mockwebserver:$okhttpVersion")
+    testImplementation("com.squareup.okhttp3:okhttp-tls:$okhttpVersion")
 
 
 }

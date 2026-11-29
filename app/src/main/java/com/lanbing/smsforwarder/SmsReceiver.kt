@@ -10,6 +10,8 @@
 
 package com.lanbing.smsforwarder
 
+import com.lanbing.smsforwarder.utils.BarkKeyStore
+
 import android.Manifest
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -159,7 +161,7 @@ class SmsReceiver : BroadcastReceiver() {
             }
 
             fun toChannel(): Channel {
-                val type = try { ChannelType.valueOf(channelType) } catch (t: Throwable) { ChannelType.WECHAT }
+                val type = ChannelType.valueOf(channelType)
                 return Channel(channelId, channelName, type, channelTarget)
             }
         }
@@ -175,7 +177,7 @@ class SmsReceiver : BroadcastReceiver() {
                     val arr = JSONArray()
                     failedMessages.take(Constants.MAX_FAILED_MESSAGES).forEach { arr.put(it.toJSONObject()) }
                     val temp = File(file.parentFile, file.name + ".tmp")
-                    temp.writeText(arr.toString())
+                    temp.writeText(BarkKeyStore.protectRetryQueue(arr.toString()))
                     if (!temp.renameTo(file)) throw java.io.IOException("Cannot replace retry queue")
                     Unit
                 } catch (t: Throwable) {
@@ -191,7 +193,8 @@ class SmsReceiver : BroadcastReceiver() {
                 try {
                     val file = failedMessagesFile(context)
                     if (!file.exists()) { failedMessagesLoaded = true; return }
-                    val arr = JSONArray(file.readText())
+                    BarkKeyStore.migrateRetryQueue(context)
+                    val arr = JSONArray(BarkKeyStore.readRetryQueue(file.readText()))
                     failedMessages.clear()
                     var discarded = 0
                     for (i in 0 until arr.length()) {
@@ -252,17 +255,20 @@ class SmsReceiver : BroadcastReceiver() {
                 executor.execute {
                     var replacement: FailedMessage? = null
                     try {
+                        val currentChannel = ChannelLoader.loadChannels(context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE))
+                            .find { it.id == failed.channelId } ?: return@execute
                         val result = WebhookSender.sendSmsForward(
-                            webhookUrl = failed.channelTarget, sender = failed.sender, content = failed.content,
-                            receiverPhoneNumber = failed.receiverPhoneNumber, type = failed.toChannel().type,
+                            webhookUrl = currentChannel.target, sender = failed.sender, content = failed.content,
+                            receiverPhoneNumber = failed.receiverPhoneNumber, type = currentChannel.type,
                             showSenderPhone = failed.showSenderPhone, highlightVerificationCode = failed.highlightVerificationCode,
                             messageTemplate = failed.messageTemplate, matchedKeyword = failed.matchedKeyword, channelName = failed.channelName,
-                            senderContactName = com.lanbing.smsforwarder.utils.ContactNameResolver.resolve(context, failed.sender)
+                            senderContactName = com.lanbing.smsforwarder.utils.ContactNameResolver.resolve(context, failed.sender),
+                            encryptionKey = BarkKeyStore.read(context, currentChannel.id)
                         )
                         if (result.success) {
                             LogStore.append(context, "重试转发成功 -> ${failed.channelName}")
                         } else if (result.errorType == ForwardErrorType.NON_RETRYABLE) {
-                            LogStore.append(context, "重试转发失败（不可重试）-> ${failed.channelName}")
+                            LogStore.append(context, "重试转发停止 -> ${failed.channelName}：${result.errorMessage}")
                         } else {
                             replacement = failed.copy(retryCount = failed.retryCount + 1, errorMessage = result.errorMessage).takeIf { it.isRetryable() }
                             LogStore.append(context, "重试转发失败（${if (replacement == null) "已放弃" else "等待下次重试"}）-> ${failed.channelName}")
@@ -428,12 +434,13 @@ class SmsReceiver : BroadcastReceiver() {
                                     messageTemplate = effectiveTemplate,
                                     matchedKeyword = matchedKw,
                                     channelName = ch.name,
-                                    senderContactName = senderContactName
+                                    senderContactName = senderContactName,
+                                    encryptionKey = BarkKeyStore.read(context, ch.id)
                                 )
                                 if (result.success) {
                                     LogStore.append(context, "转发成功 — 来自: $sender -> ${ch.name} (规则: ${cfg.keyword})")
                                 } else if (result.errorType == ForwardErrorType.NON_RETRYABLE) {
-                                    LogStore.append(context, "转发失败 — 来自: $sender -> ${ch.name} (规则: ${cfg.keyword})")
+                                    LogStore.append(context, "转发停止 -> ${ch.name}：${result.errorMessage}")
                                 } else {
                                     LogStore.append(context, "转发失败 — 来自: $sender -> ${ch.name} (规则: ${cfg.keyword}) | ${result.errorMessage}")
                                     synchronized(failedMessageLock) {

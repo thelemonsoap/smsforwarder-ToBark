@@ -15,6 +15,9 @@ import com.lanbing.smsforwarder.MainActivity
 import com.lanbing.smsforwarder.R
 import com.lanbing.smsforwarder.SmsForegroundService
 import org.junit.Assert.*
+import org.junit.After
+import com.lanbing.smsforwarder.utils.TestAndroidKeyStore
+import com.lanbing.smsforwarder.ForwardedMessageKind
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -32,9 +35,12 @@ class ServiceStatusWidgetTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val prefs get() = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
     @Before fun prepare() {
+        TestAndroidKeyStore.install()
         prefs.edit().clear().commit()
         context.getSharedPreferences("widget_last_sent", Context.MODE_PRIVATE).edit().clear().commit()
     }
+
+    @After fun cleanupProvider() { TestAndroidKeyStore.uninstall() }
 
     @Test fun closedOrUnconsentedNeverClaimsRunningEvenIfServiceExists() {
         assertEquals("请先完成设置", ServiceStatusWidget.statusText(false, true, true))
@@ -102,25 +108,38 @@ class ServiceStatusWidgetTest {
     }
     @Test fun applicationWiresSuccessfulSendsToPersistentSnapshotButIgnoresFailures() {
         assertTrue(context is com.lanbing.smsforwarder.ForwarderApplication)
-        val server = okhttp3.mockwebserver.MockWebServer()
-        server.start()
+        val fixture = com.lanbing.smsforwarder.utils.EncryptedBarkFixture()
+        val server = fixture.server
         try {
             val url = server.url("/test/").toString()
-            server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(200))
-            assertTrue(com.lanbing.smsforwarder.utils.WebhookSender.sendTextMessage(url, "已成功发送", com.lanbing.smsforwarder.ChannelType.GENERIC_WEBHOOK).success)
+            server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(200).setBody("{\"code\":200}"))
+            assertTrue(com.lanbing.smsforwarder.utils.WebhookSender.sendTextMessage(url, "已成功发送", com.lanbing.smsforwarder.ChannelType.GENERIC_WEBHOOK, encryptionKey = com.lanbing.smsforwarder.utils.EncryptedBarkFixture.key).success)
             assertEquals("已成功发送", SentMessageStore.read(context).text)
             val timestamp = SentMessageStore.read(context).sentAt
             server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(503))
-            assertFalse(com.lanbing.smsforwarder.utils.WebhookSender.sendTextMessage(url, "本次失败", com.lanbing.smsforwarder.ChannelType.GENERIC_WEBHOOK).success)
+            assertFalse(com.lanbing.smsforwarder.utils.WebhookSender.sendTextMessage(url, "本次失败", com.lanbing.smsforwarder.ChannelType.GENERIC_WEBHOOK, encryptionKey = com.lanbing.smsforwarder.utils.EncryptedBarkFixture.key).success)
             assertEquals("已成功发送", SentMessageStore.read(context).text)
             assertEquals(timestamp, SentMessageStore.read(context).sentAt)
-        } finally { server.shutdown() }
+        } finally { fixture.close() }
     }
     @Test fun snapshotPersistsWithoutWidgetAndDoesNotExposeItBeforeConsent() {
         SentMessageStore.record(context, "测试正文".repeat(500), 1234L)
         assertEquals(1200, SentMessageStore.read(context).text.length)
         assertEquals(1234L, SentMessageStore.read(context).sentAt)
         assertFalse(views(false).findViewById<TextView>(R.id.widget_message).text.contains("测试正文"))
+    }
+    @Test fun privacyToggleImmediatelyRedrawsWithTypedSummary() {
+        prefs.edit().putBoolean(Constants.PREF_PRIVACY_AGREED, true).commit()
+        val manager = AppWidgetManager.getInstance(context)
+        val host = shadowOf(manager)
+        val id = host.createWidget(ServiceStatusWidget::class.java, R.layout.widget_service_status)
+        SentMessageStore.record(context, "短信正文 654321", 1234L, ForwardedMessageKind.SMS)
+        assertEquals("短信正文 654321", host.getViewFor(id).findViewById<TextView>(R.id.widget_message).text.toString())
+        SentMessageStore.setContentVisible(context, false)
+        assertEquals("短信消息已发送", host.getViewFor(id).findViewById<TextView>(R.id.widget_message).text.toString())
+        SentMessageStore.record(context, "来电人张三", 1235L, ForwardedMessageKind.PHONE)
+        assertEquals("电话通知已发送", host.getViewFor(id).findViewById<TextView>(R.id.widget_message).text.toString())
+        render(host.getViewFor(id), "hidden-phone")
     }
     @Test fun widgetProviderHasNoPeriodicRefresh() {
         val component = ComponentName(context, ServiceStatusWidget::class.java)

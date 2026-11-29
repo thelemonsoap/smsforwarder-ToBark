@@ -13,8 +13,10 @@ package com.lanbing.smsforwarder.utils
 import com.lanbing.smsforwarder.ChannelType
 import com.lanbing.smsforwarder.ForwardResult
 import com.lanbing.smsforwarder.ForwardErrorType
+import com.lanbing.smsforwarder.ForwardedMessageKind
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
+import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -29,7 +31,7 @@ import java.util.Locale
  */
 object WebhookSender {
     /** Optional success observer. Widget/storage failures cannot change the forwarding result. */
-    @Volatile internal var onMessageSent: ((String) -> Unit)? = null
+    @Volatile internal var onMessageSent: ((String, ForwardedMessageKind) -> Unit)? = null
 
     internal fun visibleMessage(json: JSONObject): String = when {
         json.opt("body") is String -> json.optString("body")
@@ -76,7 +78,8 @@ object WebhookSender {
         messageTemplate: String? = null,
         matchedKeyword: String? = null,
         channelName: String? = null,
-        senderContactName: String? = null
+        senderContactName: String? = null,
+        encryptionKey: String? = null
     ): ForwardResult {
         val params = MessageTemplateRenderer.TemplateParams(
             sender = sender,
@@ -95,13 +98,13 @@ object WebhookSender {
             ChannelType.GENERIC_WEBHOOK -> buildGenericSmsMessage(params, showSenderPhone, highlightVerificationCode, messageTemplate)
         }
 
-        return sendJsonRequest(webhookUrl, json)
+        return sendJsonRequest(webhookUrl, json, type, encryptionKey, ForwardedMessageKind.SMS)
     }
 
     /**
      * 发送测试消息到指定 Webhook（用于验证通道配置是否正确）
      */
-    fun sendTestMessage(webhookUrl: String, type: ChannelType, channelName: String? = null): ForwardResult {
+    fun sendTestMessage(webhookUrl: String, type: ChannelType, channelName: String? = null, encryptionKey: String? = null): ForwardResult {
         val params = MessageTemplateRenderer.TemplateParams(
             sender = "10086",
             content = "【短信转发助手】这是一条测试消息，用于验证通道配置是否正常。\n如果您收到此消息，说明配置成功！",
@@ -118,13 +121,14 @@ object WebhookSender {
             ChannelType.GENERIC_WEBHOOK -> buildGenericSmsMessage(params, showSenderPhone = true, highlightVerificationCode = true, template = null)
         }
 
-        return sendJsonRequest(webhookUrl, json)
+        return sendJsonRequest(webhookUrl, json, type, encryptionKey, ForwardedMessageKind.TEST)
     }
 
     /**
      * 发送简单文本消息到指定 Webhook（用于电量提醒、充电提醒等）
      */
-    fun sendTextMessage(webhookUrl: String, message: String, type: ChannelType): ForwardResult {
+    fun sendTextMessage(webhookUrl: String, message: String, type: ChannelType, encryptionKey: String? = null,
+                        messageKind: ForwardedMessageKind = ForwardedMessageKind.OTHER): ForwardResult {
         val json = when (type) {
             ChannelType.WECHAT -> buildWechatTextMessage(message)
             ChannelType.DINGTALK -> buildDingtalkTextMessage(message)
@@ -132,27 +136,59 @@ object WebhookSender {
             ChannelType.GENERIC_WEBHOOK -> buildGenericTextMessage(message)
         }
 
-        return sendJsonRequest(webhookUrl, json)
+        return sendJsonRequest(webhookUrl, json, type, encryptionKey, messageKind)
     }
 
     /**
      * 发送 JSON 请求并返回结果
      */
-    private fun sendJsonRequest(webhookUrl: String, json: JSONObject): ForwardResult {
-        val body = json.toString().toRequestBody(JSON)
-        val req = Request.Builder()
-            .url(webhookUrl)
-            .post(body)
-            .build()
+    internal fun isSecureBarkUrl(value: String): Boolean {
+        val url = value.toHttpUrlOrNull() ?: return false
+        return url.isHttps && url.username.isEmpty() && url.password.isEmpty() &&
+            url.query == null && url.fragment == null && url.pathSegments.filter { it.isNotEmpty() }.size == 1
+    }
+
+    private fun sendJsonRequest(webhookUrl: String, json: JSONObject, type: ChannelType, encryptionKey: String?, messageKind: ForwardedMessageKind): ForwardResult {
+        if (type != ChannelType.GENERIC_WEBHOOK && webhookUrl.toHttpUrlOrNull()?.host == "api.day.app") {
+            return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "Bark 地址必须选择 Bark 加密通道，已阻止明文发送")
+        }
+        val visible = visibleMessage(json)
+        if (visible.isBlank()) return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "模板结果为空，已停止发送；不会回退到短信全文")
+        val payload = if (type == ChannelType.GENERIC_WEBHOOK) {
+            if (!isSecureBarkUrl(webhookUrl)) return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE,
+                "加密 Bark 通道需要 https://服务器/设备Key/，不能包含额外路径或查询参数")
+            if (!BarkEncryption.isValidKey(encryptionKey)) return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE,
+                "请编辑通道，配置与 iPhone Bark 一致的 32 位加密密钥；已阻止明文发送")
+            try {
+                // Only ciphertext and IV leave this device. No redundant plaintext metadata.
+                BarkEncryption.encrypt(JSONObject().put("body", visible), encryptionKey!!)
+            } catch (_: Exception) {
+                return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "消息加密失败，已停止发送")
+            }
+        } else json
+        // APNs has a 4 KB payload limit; leave space for the server's APS envelope.
+        if (type == ChannelType.GENERIC_WEBHOOK && payload.toString().toByteArray(Charsets.UTF_8).size > 3000) {
+            return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "加密消息过长，请缩短模板或正文后重试")
+        }
+        val req = try {
+            Request.Builder().url(webhookUrl).post(payload.toString().toRequestBody(JSON)).build()
+        } catch (_: Exception) {
+            return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "推送地址无效")
+        }
 
         return try {
             HttpClient.instance.newCall(req).execute().use { resp ->
                 if (resp.isSuccessful) {
-                    try { onMessageSent?.invoke(visibleMessage(json)) } catch (_: Exception) { /* Keep delivery successful. */ }
+                    if (type == ChannelType.GENERIC_WEBHOOK) {
+                        val accepted = try { JSONObject(resp.body?.string().orEmpty()).optInt("code", -1) == 200 }
+                            catch (_: Exception) { false }
+                        if (!accepted) return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "Bark 未确认接收，请检查设备 Key 和服务器")
+                    }
+                    try { onMessageSent?.invoke(visible, messageKind) } catch (_: Exception) { /* Keep delivery successful. */ }
                     ForwardResult.success()
                 } else {
-                    val errorBody = try { resp.body?.string()?.take(500) } catch (_: Exception) { "无法读取响应" }
-                    val errorMsg = "HTTP ${resp.code}: ${errorBody ?: "无响应体"}"
+                    // Do not log a server response that could echo content, URL, or keys.
+                    val errorMsg = "推送服务器返回 HTTP ${resp.code}"
 
                     // 4xx 客户端错误不可重试，其他可重试
                     val errorType = if (resp.code in 400..499) ForwardErrorType.NON_RETRYABLE else ForwardErrorType.RETRYABLE
@@ -167,9 +203,9 @@ object WebhookSender {
         } catch (e: java.net.ConnectException) {
             ForwardResult.failure(ForwardErrorType.RETRYABLE, "连接被拒绝")
         } catch (e: java.io.IOException) {
-            ForwardResult.failure(ForwardErrorType.RETRYABLE, "网络错误: ${e.message ?: e.javaClass.simpleName}")
+            ForwardResult.failure(ForwardErrorType.RETRYABLE, "网络请求失败")
         } catch (e: Exception) {
-            ForwardResult.failure(ForwardErrorType.RETRYABLE, "未知错误: ${e.message ?: e.javaClass.simpleName}")
+            ForwardResult.failure(ForwardErrorType.RETRYABLE, "发送失败")
         }
     }
 
@@ -239,35 +275,9 @@ object WebhookSender {
         highlightVerificationCode: Boolean,
         template: String?
     ): JSONObject {
-        val json = JSONObject()
-        if (showSenderPhone) {
-            json.put("sender", params.senderLabel)
-        }
-        if (params.receiverPhone != null) {
-            json.put("receiver", params.receiverPhone)
-        }
-        // 保留通用 Webhook 的 content，同时用 body 兼容 Bark。
-        val content = if (!template.isNullOrBlank()) {
-            MessageTemplateRenderer.render(template, params)
-        } else {
-            params.content
-        }
-        json.put("content", content)
-        // 仅验证码等模板在未匹配到验证码时可能为空，Bark 正文回退到原短信。
-        val body = if (!template.isNullOrBlank()) content.ifBlank { params.content }
+        val body = if (!template.isNullOrBlank()) MessageTemplateRenderer.render(template, params)
             else MessageTemplateRenderer.buildDefaultMessage(params, showSenderPhone, highlightVerificationCode)
-        json.put("body", body)
-        if (highlightVerificationCode) {
-            json.put("verificationCode", params.verificationCode)
-        }
-        json.put("timestamp", params.timestamp)
-        if (params.matchedKeyword != null) {
-            json.put("matchedKeyword", params.matchedKeyword)
-        }
-        if (params.channelName != null) {
-            json.put("channelName", params.channelName)
-        }
-        return json
+        return JSONObject().put("body", body)
     }
 
     // ==================== 纯文本消息构建（电量/充电提醒等） ====================

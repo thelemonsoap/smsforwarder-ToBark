@@ -1,10 +1,14 @@
+> v3.0.1 小组件修复：恢复最近推送正文，本机加密保存；在“设置 → 外观与小组件”关闭正文后，按类型显示“短信消息已发送”“电话通知已发送”等无括号提示。沿用原签名和已有 Bark 密钥。
+
+> v3.0.1 安全升级（内部版本 28）：Bark 通道改为 AES-256-GCM 端到端加密，缺少密钥时停止发送。升级前请阅读 [配置与升级说明](V3_UPGRADE_GUIDE.txt)。Android 与 iPhone Bark 必须配置同一密钥；系统备份已禁用。企业机器人通道不具备此加密。
+
 # 短信转发助手 Bark 增强版
 
 基于 [SmsForwarder.cn / smsforwarder](https://github.com/Lucian-Wang/smsforwarder) 修改的非官方 Android 开源增强分支，修改基础为 v2.9.8，由 [thelemonsoap](https://github.com/thelemonsoap) 维护。原项目曾使用 `huahaotech/smsforwarder.cn` 地址，GitHub 当前 Fork 关联以上方上游仓库为准。
 
-**当前版本：2.9.8-bark.26，内部版本号 versionCode：26。**
+**当前版本：3.0.1-bark.28，内部版本号 versionCode：28，最低 Android 6.0。沿用原 Bark 签名，可覆盖升级；真实手机安装和 iPhone 推送联调仍待确认。**
 
-[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [构建与发布说明](RELEASE.md) · [完整修改记录](BARK_README.txt) · [许可证](LICENSE.txt)
+[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.0.1-bark.28.md) · [构建与发布说明](RELEASE.md) · [完整修改记录](BARK_README.txt) · [许可证](LICENSE.txt)
 
 ## 功能
 
@@ -19,10 +23,10 @@
 
 ## 使用
 
-1. 从本仓库 Releases 下载 APK，按 Android 提示安装。
-2. 在 App 中添加转发通道，填写自己的 Bark 地址或其他渠道参数并测试。
-3. 按需要授予短信、电话、通讯录和通知访问权限，并配置后台运行设置。
-4. 启用需要的提醒。正文模板在“设置 → 推送模板”中编辑。
+1. 从本仓库 Releases 下载正式 APK，按 Android 提示安装。覆盖升级时不要先卸载旧版。
+2. 添加或编辑 Bark 通道，填写自己的 HTTPS Bark 地址，并生成加密密钥。在 iPhone Bark 中选择 AES256 / GCM / noPadding，填写同一密钥，具体见[配置与升级说明](V3_UPGRADE_GUIDE.txt)。其他渠道按各自协议配置。
+3. 保存通道并发送测试消息，在 iPhone 上确认能解密显示正文。Android 提示发送成功只表示服务器接收成功。
+4. 按需要授予短信、电话、通讯录和通知访问权限，并配置后台运行设置，再开启转发服务和需要的提醒。正文模板在“设置 → 推送模板”中编辑。
 
 本分支沿用原 Bark 永久签名和 `com.lanbing.smsforwarder.bark` 包名。后台运行、来电通知和桌面显示效果依手机系统而异。
 
@@ -31,16 +35,16 @@
 使用 JDK 17、仓库自带的 Gradle Wrapper 8.4，以及 Android SDK 34。版本集中在根目录 `gradle.properties`：
 
 ```properties
-barkVersionName=2.9.8
-barkVersionCode=26
+barkVersionName=3.0.1
+barkVersionCode=28
 ```
 
-以上配置生成 2.9.8-bark.26。后续 bark.27 将编号改为 27，再同步修改版本说明；这个编号同时用于 Bark 后缀和内部版本号。
+以上配置生成 3.0.1-bark.28。后续版本的内部编号必须大于 28；这个编号同时用于 Bark 后缀和 Android 内部版本号。
 
 本机恢复自己保存的原签名备份后运行：
 
 ```bash
-bash ./gradlew :app:testDebugUnitTest :app:assembleBark
+bash ./gradlew :app:testDebugUnitTest :app:lintBark :app:assembleBark
 ```
 
 正式 APK 位于 `app/build/outputs/apk/bark/`。GitHub Actions 通过仓库 Secrets 恢复同一把原签名，操作见 [RELEASE.md](RELEASE.md)。当前流程为手动运行正式构建，再手动发布 GitHub Release。

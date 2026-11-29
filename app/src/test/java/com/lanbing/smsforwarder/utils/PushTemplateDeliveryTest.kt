@@ -10,6 +10,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.json.JSONObject
 import org.junit.Assert.*
+import org.junit.After
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -22,19 +23,23 @@ import org.robolectric.annotation.Config
 class PushTemplateDeliveryTest {
     private val context get() = RuntimeEnvironment.getApplication()
     private val prefs get() = context.getSharedPreferences(Constants.PREFS_NAME,Context.MODE_PRIVATE)
-    @Before fun clear() { prefs.edit().clear().commit() }
+    @Before fun clear() {
+        TestAndroidKeyStore.install()
+        prefs.edit().clear().commit()
+        context.getSharedPreferences("widget_last_sent", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+    @After fun clearProvider() { TestAndroidKeyStore.uninstall() }
     @Test fun actualBarkRequestAndWidgetSnapshotUseTheRenderedBody() {
-        val server=MockWebServer();server.start()
+        val fixture=EncryptedBarkFixture();val server=fixture.server
         try {
             PushTemplates.save(prefs,PushTemplateKind.APP_NOTIFICATION,"{{Content}}\n[{{AppName}}] {{Channel}}")
-            server.enqueue(MockResponse().setResponseCode(200))
+            server.enqueue(MockResponse().setResponseCode(200).setBody("{\"code\":200}"))
             val text=PushMessageFactory.example(PushTemplateKind.APP_NOTIFICATION).render(prefs,"Bark")
-            assertTrue(WebhookSender.sendTextMessage(server.url("/device/").toString(),text,ChannelType.GENERIC_WEBHOOK).success)
-            val json=JSONObject(server.takeRequest().body.readUtf8())
+            assertTrue(WebhookSender.sendTextMessage(server.url("/device/").toString(),text,ChannelType.GENERIC_WEBHOOK,encryptionKey=EncryptedBarkFixture.key).success)
+            val json=EncryptedBarkFixture.decrypt(JSONObject(server.takeRequest().body.readUtf8()))
             assertEquals("会议改到下午三点。\n[微信] Bark",json.getString("body"))
-            assertEquals(json.getString("body"),json.getString("message"))
             assertEquals(text,SentMessageStore.read(context).text)
-        } finally { server.shutdown() }
+        } finally { fixture.close() }
     }
     private fun config()=ExportConfig(emptyList(),emptyList(),true,true,true,
         batteryReminderEnabled=false,lowBatteryReminderEnabled=true,highBatteryReminderEnabled=true,
@@ -64,5 +69,34 @@ class PushTemplateDeliveryTest {
         val json=JSONObject(ConfigManager.generateConfigJson(config())).put("pushTemplates",JSONObject().put("signal_lte",42))
         var completed=false;ConfigManager.importConfigFromJson(context,json.toString()) { completed=true }
         assertFalse(completed);assertEquals(listOf(channel),ChannelLoader.loadChannels(prefs))
+    }
+    @Test fun exportedConfigDoesNotContainEncryptionKeys() {
+        val channel = Channel("secret-channel", "Bark", ChannelType.GENERIC_WEBHOOK, "https://example.invalid/device/")
+        val key = "DoNotExportThisSecretKey0123456789"
+        context.getSharedPreferences("bark_encryption_keys_v3", Context.MODE_PRIVATE)
+            .edit().putString(channel.id, key).commit()
+        val json = ConfigManager.generateConfigJson(config().copy(channels = listOf(channel)))
+        assertFalse(json.contains(key))
+        assertFalse(JSONObject(json).getJSONArray("channels").getJSONObject(0).has("encryptionKey"))
+        assertNull(BarkKeyStore.read(context, channel.id)) // A corrupt/local plaintext value is not accepted as a key.
+    }
+    @Test fun mergedApplicationManifestDisablesSystemBackup() {
+        assertEquals(0, context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP)
+    }
+    @Test fun legacyPlaintextCannotBeUsedAsAnEncryptedRetryQueue() {
+        try {
+            BarkKeyStore.readRetryQueue("[{\"content\":\"private SMS\"}]")
+            fail("A legacy queue must be migrated before reading")
+        } catch (_: IllegalArgumentException) { }
+    }
+    @Test fun unknownImportedChannelTypeDoesNotDowngradeToPlaintext() {
+        val channel = Channel("existing", "Bark", ChannelType.GENERIC_WEBHOOK, "https://example.invalid/device/")
+        ChannelLoader.saveChannels(prefs, listOf(channel))
+        val json = JSONObject(ConfigManager.generateConfigJson(config().copy(channels = listOf(channel))))
+        json.getJSONArray("channels").getJSONObject(0).put("type", "UNKNOWN_BARK_TYPE")
+        var completed = false
+        ConfigManager.importConfigFromJson(context, json.toString()) { completed = true }
+        assertFalse(completed)
+        assertEquals(listOf(channel), ChannelLoader.loadChannels(prefs))
     }
 }

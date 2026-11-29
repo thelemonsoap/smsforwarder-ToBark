@@ -104,8 +104,8 @@ object ChannelLoader {
             val arr = JSONArray(arrStr)
             (0 until arr.length()).map { i ->
                 val o = arr.getJSONObject(i)
-                val typeStr = o.optString("type", "WECHAT")
-                val type = try { ChannelType.valueOf(typeStr) } catch (t: Throwable) { ChannelType.WECHAT }
+                val typeStr = o.getString("type")
+                val type = ChannelType.valueOf(typeStr) // Unknown types must never silently become a plaintext channel.
                 Channel(
                     id = o.getString("id"),
                     name = o.getString("name"),

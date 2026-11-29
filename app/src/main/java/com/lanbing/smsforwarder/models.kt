@@ -15,6 +15,18 @@ package com.lanbing.smsforwarder
  */
 enum class ChannelType { WECHAT, DINGTALK, FEISHU, GENERIC_WEBHOOK }
 
+/** Local delivery metadata; never inferred from the user's editable message text. */
+enum class ForwardedMessageKind(val sentSummary: String) {
+    SMS("短信消息已发送"),
+    PHONE("电话通知已发送"),
+    APP_NOTIFICATION("应用通知已发送"),
+    BATTERY("电量提醒已发送"),
+    CHARGING("充电提醒已发送"),
+    SIGNAL("信号提醒已发送"),
+    TEST("测试消息已发送"),
+    OTHER("消息已发送")
+}
+
 /**
  * 关键词匹配模式
  *

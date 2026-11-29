@@ -31,3 +31,7 @@ build/
 release-artifacts/
 __pycache__/
 *.pyc
+
+# Swift interoperability validation caches
+.build/
+.swiftpm/

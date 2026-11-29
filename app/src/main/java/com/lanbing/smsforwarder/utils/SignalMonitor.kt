@@ -249,7 +249,7 @@ class SignalMonitor(context: Context) {
                         if (!SignalWifiRules.mayDeliver(wifiMonitor.connected, wifiMonitor.epoch, wifiEpoch) || wifiMonitor.connectedForDelivery() || eventGeneration != generation || epoch != notificationEpoch || (callEpoch != null && callEpoch != SignalCallMute.epoch) || quiet() || !allowed() || stable != signal || latestObserved != signal || selected != prefs.getString(Constants.PREF_SIGNAL_CHANNEL_ID, null)) return@execute
                         var retryable = false
                         try {
-                            val result = WebhookSender.sendTextMessage(channel.target, message.render(prefs, channel.name), channel.type)
+                            val result = WebhookSender.sendTextMessage(channel.target, message.render(prefs, channel.name), channel.type, BarkKeyStore.read(context, channel.id), messageKind = message.kind.forwardedMessageKind)
                             LogStore.append(context, "信号提醒 ${signal.label} → ${channel.name}：${if (result.success) "成功" else "失败：${result.errorMessage}"}")
                             retryable = !result.success && result.errorType == ForwardErrorType.RETRYABLE
                         } catch (e: Exception) {

@@ -10,6 +10,10 @@
 
 package com.lanbing.smsforwarder
 
+import com.lanbing.smsforwarder.utils.BarkEncryption
+
+import com.lanbing.smsforwarder.utils.BarkKeyStore
+
 import android.Manifest
 import com.lanbing.smsforwarder.ui.GlassShapes
 import com.lanbing.smsforwarder.ui.LiquidGlassTheme
@@ -336,6 +340,10 @@ fun SmsForwarderApp(
     var customSim2Phone by remember(configUpdateTrigger) { mutableStateOf(prefs.getString(Constants.PREF_CUSTOM_SIM2_PHONE, null)) }
 
     var channels by remember(configUpdateTrigger) { mutableStateOf(loadChannels(prefs)) }
+    var showEncryptionNotice by remember(configUpdateTrigger) {
+        mutableStateOf(channels.any { it.type == ChannelType.GENERIC_WEBHOOK &&
+            BarkKeyStore.read(context, it.id) == null })
+    }
     var configs by remember(configUpdateTrigger) { mutableStateOf(loadConfigs(prefs)) }
 
     // 导出/导入对话框状态
@@ -348,7 +356,7 @@ fun SmsForwarderApp(
     // Channel form state
     var newChannelName by remember { mutableStateOf("") }
     var newChannelTarget by remember { mutableStateOf("") }
-    var newChannelType by remember { mutableStateOf(ChannelType.WECHAT) }
+    var newChannelType by remember { mutableStateOf(ChannelType.GENERIC_WEBHOOK) }
     var channelTypeExpanded by remember { mutableStateOf(false) }
 
     // Config form state
@@ -362,6 +370,7 @@ fun SmsForwarderApp(
     var editChannelName by remember { mutableStateOf("") }
     var editChannelTarget by remember { mutableStateOf("") }
     var editChannelType by remember { mutableStateOf(ChannelType.WECHAT) }
+    var editEncryptionKey by remember { mutableStateOf("") }
     var editChannelTemplate by remember { mutableStateOf(TextFieldValue("")) }
 
     var editingConfig by remember { mutableStateOf<KeywordConfig?>(null) }
@@ -442,6 +451,16 @@ fun SmsForwarderApp(
         }
     }
 
+    if (showEncryptionNotice && !showPrivacyDialog && prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false)) {
+        ModernAlertDialog(
+            onDismissRequest = { showEncryptionNotice = false },
+            title = "v3.0 加密设置",
+            content = { Text("Bark 通道已暂停发送。请编辑通道，在 Android 与 iPhone Bark 中设置相同加密密钥，再发送测试消息确认解密。原有规则与地址已保留，未配置前不会发送明文。") },
+            confirmButton = { TextButton(onClick = { currentTab = 2; showEncryptionNotice = false }) { Text("设置通道") } },
+            dismissButton = { TextButton(onClick = { showEncryptionNotice = false }) { Text("稍后设置") } }
+        )
+    }
+
     Scaffold(
         modifier = Modifier.liquidBackdrop(),
         containerColor = Color.Transparent,
@@ -480,14 +499,14 @@ fun SmsForwarderApp(
                                 com.lanbing.smsforwarder.widget.ServiceStatusWidget.updateAll(context)
                                 onStartService()
                                 LogStore.append(context, "服务已启动（由用户开启）")
-                                context.sendBroadcast(Intent(SmsForegroundService.ACTION_UPDATE))
+                                context.sendBroadcast(Intent(SmsForegroundService.ACTION_UPDATE).setPackage(context.packageName))
                             } else {
                                 isEnabled = false
                                 prefs.edit().putBoolean(Constants.PREF_ENABLED, isEnabled).apply()
                                 com.lanbing.smsforwarder.widget.ServiceStatusWidget.updateAll(context)
                                 onStopService()
                                 LogStore.append(context, "服务已停止（由用户关闭）")
-                                context.sendBroadcast(Intent(SmsForegroundService.ACTION_UPDATE))
+                                context.sendBroadcast(Intent(SmsForegroundService.ACTION_UPDATE).setPackage(context.packageName))
                             }
                         },
                         startOnBoot = startOnBoot,
@@ -585,17 +604,28 @@ fun SmsForwarderApp(
                             newChannelName = ""
                             newChannelTarget = ""
                             LogStore.append(context, "添加通道: ${newChannel.name} (${newChannel.type})")
-                            Toast.makeText(context, "通道已添加", Toast.LENGTH_SHORT).show()
+                            if (newChannel.type == ChannelType.GENERIC_WEBHOOK) {
+                                editingChannel = newChannel
+                                editChannelName = newChannel.name
+                                editChannelTarget = newChannel.target
+                                editChannelType = newChannel.type
+                                editChannelTemplate = TextFieldValue("")
+                                editEncryptionKey = ""
+                                showChannelDialog = true
+                            }
+                            Toast.makeText(context, "通道已添加；Bark 通道需配置加密密钥", Toast.LENGTH_SHORT).show()
                         },
                         onDeleteChannel = { ch ->
                             channels = channels.filterNot { it.id == ch.id }
                             saveChannels(prefs, channels)
+                            BarkKeyStore.remove(context, ch.id)
                             configs = configs.filterNot { it.channelId == ch.id }
                             saveConfigs(prefs, configs)
                             LogStore.append(context, "删除通道: ${ch.name}")
                         },
                         onEditChannel = { ch ->
                             editingChannel = ch
+                            editEncryptionKey = BarkKeyStore.read(context, ch.id).orEmpty()
                             editChannelName = ch.name
                             editChannelTarget = ch.target
                             editChannelType = ch.type
@@ -626,7 +656,7 @@ fun SmsForwarderApp(
                                 LogStore.append(context, "已关闭电量提醒")
                             }
                             // 通知服务刷新电量监听器注册状态
-                            context.sendBroadcast(Intent(SmsForegroundService.ACTION_UPDATE))
+                            context.sendBroadcast(Intent(SmsForegroundService.ACTION_UPDATE).setPackage(context.packageName))
                         },
                         lowBatteryReminderEnabled = lowBatteryReminderEnabled,
                         onLowBatteryReminderEnabledChange = {
@@ -653,7 +683,7 @@ fun SmsForwarderApp(
                                 LogStore.append(context, "已关闭充电提醒")
                             }
                             // 通知服务刷新电量监听器注册状态
-                            context.sendBroadcast(Intent(SmsForegroundService.ACTION_UPDATE))
+                            context.sendBroadcast(Intent(SmsForegroundService.ACTION_UPDATE).setPackage(context.packageName))
                         },
                         batteryReminderChannelId = batteryReminderChannelId,
                         onBatteryReminderChannelIdChange = {
@@ -820,9 +850,14 @@ fun SmsForwarderApp(
                     )
                     if (editChannelType == ChannelType.GENERIC_WEBHOOK) {
                         Text(
-                            text = "Bark 地址示例：https://api.day.app/你的Key/；删除复制地址中的示例标题和正文。消息模板填写普通文本。",
+                            text = "Bark 地址：https://api.day.app/你的设备Key/。新建后请编辑通道设置加密密钥；服务器仍会中转密文。",
                             style = MaterialTheme.typography.bodySmall
                         )
+                    }
+                    if (editChannelType == ChannelType.GENERIC_WEBHOOK) {
+                        com.lanbing.smsforwarder.ui.BarkEncryptionSettings(editEncryptionKey) { editEncryptionKey = it }
+                    } else {
+                        Text("此通道为第三方机器人，不支持 Bark 端到端加密。敏感短信请使用 Bark 加密通道。", style = MaterialTheme.typography.bodySmall)
                     }
                     // 测试转发按钮
                     var testState by remember { mutableStateOf<TestSendState>(TestSendState.Idle) }
@@ -838,10 +873,13 @@ fun SmsForwarderApp(
                                     testState = TestSendState.Error("Webhook 地址格式无效")
                                     return@OutlinedButton
                                 }
+                                val testType = editChannelType
+                                val testKey = editEncryptionKey
+                                val testName = editChannelName.trim()
                                 testState = TestSendState.Sending
                                 // 后台线程发送
                                 kotlin.concurrent.thread {
-                                    val result = WebhookSender.sendTestMessage(url, editChannelType, editChannelName.trim())
+                                    val result = WebhookSender.sendTestMessage(url, testType, testName, testKey)
                                     testState = if (result.success) {
                                         TestSendState.Success
                                     } else {
@@ -849,7 +887,8 @@ fun SmsForwarderApp(
                                     }
                                 }
                             },
-                            enabled = testState != TestSendState.Sending && editChannelTarget.isNotBlank(),
+                            enabled = testState != TestSendState.Sending && editChannelTarget.isNotBlank() &&
+                                (editChannelType != ChannelType.GENERIC_WEBHOOK || BarkEncryption.isValidKey(editEncryptionKey)),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -868,7 +907,7 @@ fun SmsForwarderApp(
                             color = MaterialTheme.colorScheme.error
                         )
                         TestSendState.Success -> Text(
-                            text = "测试消息发送成功，请检查目标通道是否收到",
+                            text = "服务器已接收，请在接收端确认正文正常显示",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color(0xFF10B981)
                         )
@@ -999,6 +1038,18 @@ fun SmsForwarderApp(
                 Button(
                     onClick = {
                         val ch = editingChannel ?: return@Button
+                        if (editChannelType == ChannelType.GENERIC_WEBHOOK) {
+                            if (!BarkEncryption.isValidKey(editEncryptionKey) || !WebhookSender.isSecureBarkUrl(editChannelTarget.trim())) {
+                                Toast.makeText(context, "请填写 32 位 ASCII 密钥和 HTTPS Bark 地址", Toast.LENGTH_LONG).show()
+                                return@Button
+                            }
+                            try {
+                                BarkKeyStore.save(context, ch.id, editEncryptionKey)
+                            } catch (_: Exception) {
+                                Toast.makeText(context, "系统密钥库保存失败，通道未保存", Toast.LENGTH_LONG).show()
+                                return@Button
+                            }
+                        } else BarkKeyStore.remove(context, ch.id)
                         val template = editChannelTemplate.text.trim().ifBlank { null }
                         val updated = Channel(ch.id, editChannelName.trim(), editChannelType, editChannelTarget.trim(), template)
                         channels = channels.map { if (it.id == ch.id) updated else it }
@@ -1609,7 +1660,16 @@ fun SmsForwarderApp(
                 )
 
                 // 4. 弹出提示
-                Toast.makeText(ctx, "配置成功！可以开启转发服务了", Toast.LENGTH_LONG).show()
+                if (newChannel.type == ChannelType.GENERIC_WEBHOOK) {
+                    editingChannel = newChannel
+                    editChannelName = newChannel.name
+                    editChannelTarget = newChannel.target
+                    editChannelType = newChannel.type
+                    editChannelTemplate = TextFieldValue("")
+                    editEncryptionKey = ""
+                    showChannelDialog = true
+                }
+                Toast.makeText(ctx, "配置已创建；Bark 通道请继续设置加密密钥", Toast.LENGTH_LONG).show()
             }
         )
     }
@@ -4085,7 +4145,7 @@ fun ChannelTab(
                     )
                     if (newChannelType == ChannelType.GENERIC_WEBHOOK) {
                         Text(
-                            text = "Bark 地址示例：https://api.day.app/你的Key/；删除复制地址中的示例标题和正文。消息模板填写普通文本。",
+                            text = "Bark 地址：https://api.day.app/你的设备Key/。新建后请编辑通道设置加密密钥；服务器仍会中转密文。",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -4109,7 +4169,7 @@ fun ChannelTab(
                                 }
                             }
                         },
-                        enabled = testState != TestSendState.Sending && newChannelTarget.isNotBlank(),
+                        enabled = testState != TestSendState.Sending && newChannelTarget.isNotBlank() && newChannelType != ChannelType.GENERIC_WEBHOOK,
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -4178,7 +4238,9 @@ fun ChannelTab(
                         channels.forEach { ch ->
                             ChannelItem(
                                 name = ch.name,
-                                type = getChannelTypeLabel(ch.type),
+                                type = if (ch.type == ChannelType.GENERIC_WEBHOOK) {
+                                    if (BarkKeyStore.read(LocalContext.current, ch.id) == null) "Bark · 待配置密钥，发送已暂停" else "Bark · 端到端加密"
+                                } else getChannelTypeLabel(ch.type),
                                 target = ch.target,
                                 onEdit = { onEditChannel(ch) },
                                 onDelete = { onDeleteChannel(ch) }
@@ -5543,7 +5605,7 @@ fun QuickSetupDialog(
     onComplete: (channelType: ChannelType, webhookUrl: String, channelName: String, keyword: String) -> Unit
 ) {
     var currentStep by remember { mutableIntStateOf(1) }
-    var selectedType by remember { mutableStateOf(ChannelType.WECHAT) }
+    var selectedType by remember { mutableStateOf(ChannelType.GENERIC_WEBHOOK) }
     var webhookUrl by remember { mutableStateOf("") }
     var channelName by remember { mutableStateOf("") }
     var keyword by remember { mutableStateOf("") }
@@ -5678,7 +5740,7 @@ private fun defaultChannelName(type: ChannelType): String {
         ChannelType.WECHAT -> "企业微信"
         ChannelType.DINGTALK -> "钉钉"
         ChannelType.FEISHU -> "飞书"
-        ChannelType.GENERIC_WEBHOOK -> "通用 Webhook"
+        ChannelType.GENERIC_WEBHOOK -> "Bark（端到端加密）"
     }
 }
 
@@ -5688,10 +5750,10 @@ private fun ChannelTypeSelector(
     onTypeSelected: (ChannelType) -> Unit
 ) {
     val types = listOf(
-        Triple(ChannelType.WECHAT, "企业微信", "最常用，推荐使用"),
-        Triple(ChannelType.DINGTALK, "钉钉", "钉钉群机器人"),
-        Triple(ChannelType.FEISHU, "飞书", "飞书群机器人"),
-        Triple(ChannelType.GENERIC_WEBHOOK, "Webhook / Bark", "自定义 HTTP 接口或 Bark 推送")
+        Triple(ChannelType.GENERIC_WEBHOOK, "Bark 加密推送", "推荐，需与 iPhone 设置相同密钥"),
+        Triple(ChannelType.WECHAT, "企业微信", "第三方机器人，不支持端到端加密"),
+        Triple(ChannelType.DINGTALK, "钉钉", "第三方机器人，不支持端到端加密"),
+        Triple(ChannelType.FEISHU, "飞书", "第三方机器人，不支持端到端加密")
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -5811,7 +5873,7 @@ private fun StepTwoContent(
         Spacer(modifier = Modifier.height(12.dp))
         Text(
             text = if (selectedType == ChannelType.GENERIC_WEBHOOK) {
-                "Bark：复制 iPhone 上 Bark 的服务器地址和 Key，填入 https://api.day.app/你的Key/，删除后面的示例标题和正文。自建 Bark 服务器也可使用。"
+                "Bark：填入 https://服务器/设备Key/，创建后设置加密密钥。设备 Key 是路由标识，不是加密密钥。iPhone 需支持 GCM。"
             } else {
                 "不知道怎么获取 Webhook？在对应群聊中添加「群机器人」，复制机器人的 Webhook 地址粘贴到这里即可。"
             },

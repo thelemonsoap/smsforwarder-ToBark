@@ -41,20 +41,23 @@ class ServiceStatusWidget : AppWidgetProvider() {
             else -> "服务未运行"
         }
 
-        internal fun buildViews(context: Context, running: Boolean, latest: SentMessageStore.Snapshot = SentMessageStore.read(context)): RemoteViews {
+        internal fun buildViews(context: Context, running: Boolean, latest: SentMessageStore.Snapshot? = null): RemoteViews {
             val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
             val agreed = prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false)
             val enabled = prefs.getBoolean(Constants.PREF_ENABLED, false)
+            val snapshot = if (agreed) latest ?: SentMessageStore.read(context) else SentMessageStore.Snapshot()
             val healthy = agreed && enabled && running
             val flags = PendingIntent.FLAG_UPDATE_CURRENT or
                 if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
             return RemoteViews(context.packageName, R.layout.widget_service_status).apply {
                 setTextViewText(R.id.widget_status, statusText(agreed, enabled, running))
                 setTextColor(R.id.widget_status, Color.parseColor(if (healthy) "#91EFCA" else "#F1F7FF"))
-                setTextViewText(R.id.widget_detail, if (!agreed) "请先完成应用设置" else if (latest.sentAt > 0L)
-                    "最近发送 · " + SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(latest.sentAt))
+                setTextViewText(R.id.widget_detail, if (!agreed) "请先完成应用设置" else if (snapshot.sentAt > 0L)
+                    "最近发送 · " + SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()).format(Date(snapshot.sentAt))
                     else "暂无成功发送的消息")
-                setTextViewText(R.id.widget_message, if (agreed && latest.sentAt > 0L) latest.text else "发送成功后在此显示消息内容")
+                setTextViewText(R.id.widget_message, if (agreed && snapshot.sentAt > 0L) {
+                    if (SentMessageStore.isContentVisible(context)) snapshot.text else snapshot.kind.sentSummary
+                } else "发送成功后在此显示消息内容")
                 setOnClickPendingIntent(R.id.widget_root, PendingIntent.getActivity(context, 1501,
                     Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP), flags))
 
@@ -72,7 +75,7 @@ class ServiceStatusWidget : AppWidgetProvider() {
                 val agreed = prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false)
                 val enabled = prefs.getBoolean(Constants.PREF_ENABLED, false)
                 val active = running ?: isServiceRunning(context)
-                val latest = SentMessageStore.read(context)
+                val latest = if (agreed) SentMessageStore.read(context) else SentMessageStore.Snapshot()
                 val state = statusText(agreed, enabled, active) + "\n" +
                     (if (agreed) "${latest.sentAt}\n${latest.text}" else "")
                 val changed = ids.filter { force || lastRendered[it] != state }

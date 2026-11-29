@@ -3,6 +3,7 @@ package com.lanbing.smsforwarder.utils
 import android.content.SharedPreferences
 import android.os.Build
 import com.lanbing.smsforwarder.Constants
+import com.lanbing.smsforwarder.ForwardedMessageKind
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -96,6 +97,15 @@ data class PushMessage(val kind: PushTemplateKind, val defaultMessage: String, v
         val result = PushTemplates.render(PushTemplates.effective(prefs, kind, appPackage), values + ("Channel" to channelName), defaultMessage)
         return if (kind == PushTemplateKind.APP_NOTIFICATION) truncateUtf8(result, 3_000) else result
     }
+}
+
+val PushTemplateKind.forwardedMessageKind: ForwardedMessageKind get() = when (this) {
+    PushTemplateKind.SMS -> ForwardedMessageKind.SMS
+    PushTemplateKind.CALL_INCOMING, PushTemplateKind.CALL_MISSED, PushTemplateKind.CALL_SUPPLEMENT -> ForwardedMessageKind.PHONE
+    PushTemplateKind.APP_NOTIFICATION -> ForwardedMessageKind.APP_NOTIFICATION
+    PushTemplateKind.CHARGING_START, PushTemplateKind.CHARGING_STOP -> ForwardedMessageKind.CHARGING
+    PushTemplateKind.SIGNAL_LTE, PushTemplateKind.SIGNAL_5G -> ForwardedMessageKind.SIGNAL
+    else -> ForwardedMessageKind.BATTERY
 }
 
 object PushMessageFactory {

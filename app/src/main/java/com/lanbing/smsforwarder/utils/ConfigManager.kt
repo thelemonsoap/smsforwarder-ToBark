@@ -231,8 +231,10 @@ object ConfigManager {
             val channelsArr = json.optJSONArray("channels") ?: JSONArray()
             for (i in 0 until channelsArr.length()) {
                 val chObj = channelsArr.getJSONObject(i)
-                val typeStr = chObj.optString("type", "WECHAT")
-                val type = try { ChannelType.valueOf(typeStr) } catch (_: Throwable) { ChannelType.WECHAT }
+                val typeStr = chObj.getString("type")
+                val type = try { ChannelType.valueOf(typeStr) } catch (_: IllegalArgumentException) {
+                    throw IllegalArgumentException("不支持的通道类型，请重新创建 Bark 加密通道")
+                }
                 val messageTemplate = chObj.optString("messageTemplate", null)?.takeIf { it.isNotBlank() }
                 channels.add(
                     Channel(
@@ -393,6 +395,6 @@ object ConfigManager {
         ChannelType.WECHAT -> "企业微信"
         ChannelType.DINGTALK -> "钉钉"
         ChannelType.FEISHU -> "飞书"
-        ChannelType.GENERIC_WEBHOOK -> "Webhook（支持 Bark）"
+        ChannelType.GENERIC_WEBHOOK -> "Bark（端到端加密）"
     }
 }

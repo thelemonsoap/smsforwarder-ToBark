@@ -151,7 +151,7 @@ object CallDispatcher {
                             failures.incrementAndGet()
                             return@execute
                         }
-                        val sent = WebhookSender.sendTextMessage(channel.target, messageBuilder?.invoke(channel.name) ?: message, channel.type)
+                        val sent = WebhookSender.sendTextMessage(channel.target, messageBuilder?.invoke(channel.name) ?: message, channel.type, BarkKeyStore.read(context, channel.id), messageKind = com.lanbing.smsforwarder.ForwardedMessageKind.PHONE)
                         if (!sent.success) failures.incrementAndGet()
                         LogStore.append(context, "$label → ${channel.name}：${if (sent.success) "成功" else "失败：${sent.errorMessage}"}")
                     } catch (e: Exception) {
