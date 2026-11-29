@@ -1,15 +1,15 @@
 # Bark 版本构建与发布
 
-当前版本为 **3.1.0-bark.29，versionCode 29，最低 Android 6.0**。正式包名为 `com.lanbing.smsforwarder.bark`，沿用原 Bark 永久签名。
+当前版本为 **3.1.1-bark.30，versionCode 30，最低 Android 6.0**。正式包名为 `com.lanbing.smsforwarder.bark`，沿用原 Bark 永久签名。
 
 ## 发布本次已签名版本
 
 交付目录包含正式签名 APK、源码包和验证记录，不需要先配置 GitHub Actions Secrets 或重新运行构建。源码上传和 Release 附件上传是两个步骤。
 
 1. 在 GitHub Desktop 中选择 `thelemonsoap/smsforwarder-ToBark`，核对当前分支和 Changes。本机通常位于 `/Users/lemo/Documents/GitHub/smsforwarder-ToBark`。
-2. 确认 `gradle.properties` 为下方版本，提交本次源码与文档，提交说明可填写 `发布 v3.1.0：内置 LocalSend 局域网分享`，然后点击 **Push origin**。
-3. 打开 [创建 Release](https://github.com/thelemonsoap/smsforwarder-ToBark/releases/new)，创建标签 **`v3.1.0-bark.29`**。Target 选择刚上传的源码提交；如果选 `main`，确认它的最新提交正是本次提交。
-4. 标题填写 **短信转发助手 Bark 3.1.0 · 内置 LocalSend 分享**。Description 复制 [本版发布说明](docs/releases/v3.1.0-bark.29.md) 的内容。
+2. 确认 `gradle.properties` 为下方版本，提交本次源码与文档，提交说明可填写 `发布 v3.1.1：合并文件传输入口与收发切换`，然后点击 **Push origin**。
+3. 打开 [创建 Release](https://github.com/thelemonsoap/smsforwarder-ToBark/releases/new)，创建标签 **`v3.1.1-bark.30`**。Target 选择刚上传的源码提交；如果选 `main`，确认它的最新提交正是本次提交。
+4. 标题填写 **短信转发助手 Bark 3.1.1 · 文件传输与顶部收发切换**。Description 复制 [本版发布说明](docs/releases/v3.1.1-bark.30.md) 的内容。
 5. 上传 `release-artifacts/` 中的正式 APK、`SHA256SUMS.txt`、`release-metadata.json`、`INSTALL.txt` 和 `VALIDATION.txt`。检查上传完成后点击 **Publish release**。需要先预览时可以保存草稿。
 6. 打开公开发布页，确认 APK 可以下载，版本号正确，并用附件的 SHA-256 核对下载文件。
 
@@ -22,13 +22,13 @@
 版本只在根目录 `gradle.properties` 中维护：
 
 ```properties
-barkVersionName=3.1.0
-barkVersionCode=29
+barkVersionName=3.1.1
+barkVersionCode=30
 ```
 
-该配置生成 `3.1.0-bark.29`。后续内部版本号必须比已发布版本更大，并同步更新 README 与版本说明。标签必须指向实际生成 APK 的源码；不得把旧 APK 附加到修改了应用代码的新版本标签上。
+该配置生成 `3.1.1-bark.30`。后续内部版本号必须比已发布版本更大，并同步更新 README 与版本说明。标签必须指向实际生成 APK 的源码；不得把旧 APK 附加到修改了应用代码的新版本标签上。
 
-本次正式 APK：`smsforwarder-3.1.0-bark.29.apk`
+本次正式 APK：`smsforwarder-3.1.1-bark.30.apk`
 
 ```text
 APK SHA-256:
@@ -62,7 +62,7 @@ Base64 不是加密。密钥内容只放到 Secrets；签名备份与密码文�
 1. 先 Commit、Push 对应版本的源码。
 2. 打开 **Actions → Build signed Bark APK → Run workflow**，选择对应源码所在分支。
 3. 工作流运行发布校验工具测试和应用单元测试，再恢复临时原签名、构建并校验正式 APK。
-4. 下载本次运行的 `smsforwarder-3.1.0-bark.29` 构建产物，解压出 APK、SHA256SUMS.txt、release-metadata.json，然后按上面的步骤手动创建 Release。
+4. 下载本次运行的 `smsforwarder-3.1.1-bark.30` 构建产物，解压出 APK、SHA256SUMS.txt、release-metadata.json，然后按上面的步骤手动创建 Release。
 
 Actions 新构建包的文件 SHA-256 可能与本地包不同，使用该次构建产物自己的校验文件。应用包名、版本和原签名必须一致。
 

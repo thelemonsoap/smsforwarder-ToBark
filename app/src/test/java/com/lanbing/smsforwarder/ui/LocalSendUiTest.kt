@@ -38,7 +38,7 @@ class LocalSendUiTest {
             LiquidGlassTheme(dark = true) {
                 if (chrome == null) body() else androidx.compose.material3.Scaffold(
                     modifier = Modifier.liquidBackdrop(), containerColor = androidx.compose.ui.graphics.Color.Transparent,
-                    topBar = { LiquidAppHeader(false, {}) }, bottomBar = { LiquidNavigationBar(chrome, {}) }
+                    topBar = { LiquidAppHeader(false, {}, localSend = chrome == 1) }, bottomBar = { LiquidNavigationBar(chrome, {}) }
                 ) { padding -> CompositionLocalProvider(LocalGlassInsets provides padding) { Box(Modifier.fillMaxSize().liquidContentBackdrop()) { body() } } }
             }
         }
@@ -97,7 +97,7 @@ class LocalSendUiTest {
     @Test fun nativeSendPageShowsMediaTextFilesAndFolders() {
         val manager = manager()
         manager.addText("要分享的普通文本")
-        content(chrome = 1) { LocalSendSendPage(manager) }
+        content(chrome = 1) { LocalSendTransferPage(manager, false, {}, {}) }
         listOf("媒体", "文本", "文件", "文件夹").forEach { rule.onNodeWithText(it).assertIsDisplayed() }
         rule.onNodeWithText("手动连接设备").assertExists()
         capture("send-native")
@@ -105,9 +105,27 @@ class LocalSendUiTest {
     @Test fun nativeReceivePageKeepsReceptionOffUntilEnabled() {
         val manager = manager()
         manager.setAlias("我的 Android")
-        content(chrome = 2) { LocalSendReceivePage(manager, {}) }
+        content(chrome = 1) { LocalSendTransferPage(manager, true, {}, {}) }
         rule.onNodeWithText("允许接收").assertIsDisplayed()
         assertFalse(manager.state.value.receiving)
         capture("receive-native")
+    }
+    @Test fun mergedTransferPageSwitchesModesAndKeepsSelectedFiles() {
+        val manager = manager()
+        manager.addText("待发送内容")
+        content(chrome = 1) {
+            var receiving by remember { mutableStateOf(false) }
+            LocalSendTransferPage(manager, receiving, { receiving = it }, {})
+        }
+        rule.onNodeWithText("对方设备需安装 LocalSend 或支持相关协议", substring = true).assertIsDisplayed()
+        rule.onNodeWithTag("file-transfer-mode-send").assertIsSelected()
+        rule.onNodeWithTag("file-transfer-mode-receive").performClick().assertIsSelected()
+        rule.onNodeWithText("允许接收").assertIsDisplayed()
+        assertFalse(manager.state.value.receiving)
+        rule.onNodeWithTag("file-transfer-mode-send").performClick().assertIsSelected()
+        rule.onNodeWithText("添加内容").assertIsDisplayed()
+        assertEquals("待发送内容", manager.state.value.selected.single().text)
+        rule.onNodeWithTag("dock-tab-1", useUnmergedTree = true).assertIsSelected()
+        rule.onNodeWithTag("dock-tab-4", useUnmergedTree = true).assertDoesNotExist()
     }
 }

@@ -10,11 +10,14 @@ import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
@@ -25,13 +28,16 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.lanbing.smsforwarder.R
@@ -95,7 +101,43 @@ private fun mediaIcon(mime: String): ImageVector = when {
 @Composable private fun ShareError(state: LocalSendState, manager: LocalSendManager) {
     state.error?.let { message -> ShareCard { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium); TextButton(onClick = manager::clearError) { Text("知道了") } } }
 }
-@Composable fun LocalSendSendPage(manager: LocalSendManager) {
+@Composable fun LocalSendTransferPage(
+    manager: LocalSendManager, receiving: Boolean,
+    onReceivingChange: (Boolean) -> Unit, onSettings: () -> Unit
+) {
+    val insets = LocalGlassInsets.current
+    Column(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxWidth().padding(top = insets.calculateTopPadding() + 12.dp,
+            start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LiquidPageHeading("传输", "LocalSend · 分享给附近的设备\n对方设备需安装 LocalSend 或支持相关协议")
+            Surface(Modifier.fillMaxWidth().testTag("file-transfer-mode-banner"),
+                shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface) {
+                Row(Modifier.padding(4.dp).selectableGroup()) {
+                    listOf(false to "发送", true to "接收").forEach { (mode, title) ->
+                        val selected = receiving == mode
+                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                            .selectable(selected, role = Role.Tab, onClick = { onReceivingChange(mode) })
+                            .heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp)
+                            .testTag(if (mode) "file-transfer-mode-receive" else "file-transfer-mode-send"),
+                            contentAlignment = Alignment.Center) {
+                            Text(title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        Box(Modifier.weight(1f)) {
+            CompositionLocalProvider(LocalGlassInsets provides PaddingValues(bottom = insets.calculateBottomPadding())) {
+                if (receiving) LocalSendReceivePage(manager, onSettings, showHeading = false)
+                else LocalSendSendPage(manager, showHeading = false)
+            }
+        }
+    }
+}
+
+@Composable fun LocalSendSendPage(manager: LocalSendManager, showHeading: Boolean = true) {
     val context = LocalContext.current
     val state by manager.state.collectAsState()
     var peerIds by remember { mutableStateOf(setOf<String>()) }
@@ -115,7 +157,7 @@ private fun mediaIcon(mime: String): ImageVector = when {
         manager.addFolder(it, zip)
     } }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = glassPagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { LiquidPageHeading("发送", "LocalSend · 分享给附近的设备") }
+        if (showHeading) item { LiquidPageHeading("传输", "LocalSend · 分享给附近的设备\n对方设备需安装 LocalSend 或支持相关协议") }
         item { ShareError(state, manager) }
         state.progress?.takeIf { !it.incoming }?.let { progress -> item { LocalSendProgressCard(progress, manager) } }
         item { ShareCard {
@@ -212,7 +254,7 @@ private fun mediaIcon(mime: String): ImageVector = when {
     }
 }
 
-@Composable fun LocalSendReceivePage(manager: LocalSendManager, onSettings: () -> Unit) {
+@Composable fun LocalSendReceivePage(manager: LocalSendManager, onSettings: () -> Unit, showHeading: Boolean = true) {
     val state by manager.state.collectAsState()
     var aliasDialog by remember { mutableStateOf(false) }
     var alias by remember(state.alias) { mutableStateOf(state.alias) }
@@ -226,7 +268,7 @@ private fun mediaIcon(mime: String): ImageVector = when {
         if (uri != null && text != null) manager.saveText(text, uri)
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = glassPagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        item { LiquidPageHeading("接收", "LocalSend · 接收附近设备的分享") }
+        if (showHeading) item { LiquidPageHeading("传输", "LocalSend · 接收附近设备的分享\n对方设备需安装 LocalSend 或支持相关协议") }
         item { ShareError(state, manager) }
         item { ShareCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {

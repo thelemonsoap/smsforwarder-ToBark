@@ -29,7 +29,8 @@ class LocalSendOfficialInteropTest {
         val authority = context.packageName + ".localsend.files"
         FileProvider().attachInfo(context, checkNotNull(context.packageManager.resolveContentProvider(authority, android.content.pm.PackageManager.GET_META_DATA)))
         context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(Constants.PREF_PRIVACY_AGREED, true).commit()
-        context.getSharedPreferences("localsend_preferences_v1", Context.MODE_PRIVATE).edit().clear().putString("alias", "SMSForwarder-Interop").putBoolean("gallery", false).commit()
+        val alias = "SMSForwarder-Interop-${java.util.UUID.randomUUID().toString().take(8)}"
+        context.getSharedPreferences("localsend_preferences_v1", Context.MODE_PRIVATE).edit().clear().putString("alias", alias).putBoolean("gallery", false).commit()
         ShadowStatFs.registerStats(context.filesDir.path, 4096, 1_000_000, 1_000_000)
         return LocalSendManager(context) { LocalSendSecurityTest.identity("SMSForwarder-Interop") }.also { it.startBlocking() }
     }
@@ -48,7 +49,7 @@ class LocalSendOfficialInteropTest {
         try {
             fun send(vararg arguments: String) {
                 val log = output("official-to-android-${processes.size}.log")
-                val builder = ProcessBuilder(listOf(cli, "--alias", "Official-Sender-Interop", "--port", "54832", "send", "--to", "127.0.0.1") + arguments)
+                val builder = ProcessBuilder(listOf(cli, "--alias", "Official-Sender-Interop", "--port", "54832", "send", "--to", manager.state.value.alias) + arguments)
                 builder.environment()["XDG_CONFIG_HOME"] = output("sender-config").path
                 val process = builder.redirectErrorStream(true).redirectOutput(log).start().also(processes::add)
                 waitFor("Official sender did not offer: ${log.readText()}") { manager.state.value.incoming != null || !process.isAlive }

@@ -6,7 +6,6 @@ import android.graphics.PixelFormat
 import android.graphics.RenderNode
 import android.media.ImageReader
 import android.view.View
-import java.nio.ByteOrder
 
 /** Render a real hardware display list, including RenderEffect; a bitmap Canvas cannot do this. */
 object HardwareSnapshot {
@@ -27,10 +26,16 @@ object HardwareSnapshot {
             val image = checkNotNull(reader.acquireNextImage()) { "No hardware-rendered image" }
             image.use {
                 val plane = it.planes[0]
-                val buffer = plane.buffer.order(ByteOrder.nativeOrder())
+                val buffer = plane.buffer
                 val pixels = IntArray(width * height)
                 for (y in 0 until height) for (x in 0 until width) {
-                    pixels[y * width + x] = buffer.getInt(y * plane.rowStride + x * plane.pixelStride)
+                    val offset = y * plane.rowStride + x * plane.pixelStride
+                    // ImageReader supplies RGBA bytes; Bitmap's IntArray expects ARGB.
+                    pixels[y * width + x] = android.graphics.Color.argb(
+                        buffer.get(offset + 3).toInt() and 255,
+                        buffer.get(offset).toInt() and 255,
+                        buffer.get(offset + 1).toInt() and 255,
+                        buffer.get(offset + 2).toInt() and 255)
                 }
                 return Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
             }

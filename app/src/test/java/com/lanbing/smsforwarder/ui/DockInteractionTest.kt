@@ -85,11 +85,12 @@ class DockInteractionTest {
     @Test fun largerIconsAndCompactLabelsKeepFullTouchTargets() {
         launch()
         assertTrue(bounds("navigation-dock").width <= 340 * density)
-        for (i in 0..4) {
+        for (i in 0..3) {
             val icon = bounds("dock-icon-$i")
             val label = bounds("dock-label-$i")
             val tab = bounds("dock-tab-$i")
-            assertTrue(icon.height >= 28 * density)
+            assertEquals(30 * density, icon.width, .5f)
+            assertEquals(30 * density, icon.height, .5f)
             assertTrue(icon.height > label.height * 1.5f)
             assertTrue(label.top - icon.bottom in 0f..(3f * density))
             assertTrue(tab.width >= 48 * density && tab.height >= 48 * density)
@@ -100,7 +101,7 @@ class DockInteractionTest {
         launch()
         rule.mainClock.autoAdvance = false
         val start = bounds("dock-slider").left
-        val destination = bounds("dock-tab-4").left
+        val destination = bounds("dock-tab-3").left
         screenshot("slide-start")
         rule.onNodeWithText("日志").performClick()
         rule.mainClock.advanceTimeByFrame()
@@ -121,7 +122,7 @@ class DockInteractionTest {
         val middle = bounds("dock-slider").left
         assertTrue("Slider must travel between cells, not jump", middle > start + 2 && middle < destination - 2)
         rule.onAllNodesWithTag("dock-slider", useUnmergedTree = true).assertCountEquals(1)
-        rule.onNodeWithText("发送").performClick()
+        rule.onNodeWithText("传输").performClick()
         rule.mainClock.advanceTimeBy(900)
         val end = bounds("dock-slider").left
         assertTrue(abs(end - bounds("dock-tab-1").left) <= 2 * density)
@@ -130,14 +131,19 @@ class DockInteractionTest {
     }
     @Test fun narrowRtlDockAndLargeTextRemainUsable() {
         launch(width = 264.dp, fontScale = 1.5f, rtl = true)
-        for (i in 0..4) {
+        for (i in 0..3) {
             rule.onNodeWithTag("dock-label-$i", useUnmergedTree = true).assertIsDisplayed()
+            val layouts = mutableListOf<androidx.compose.ui.text.TextLayoutResult>()
+            rule.onNodeWithTag("dock-label-$i", useUnmergedTree = true).performSemanticsAction(androidx.compose.ui.semantics.SemanticsActions.GetTextLayoutResult) { it(layouts) }
+            val layout = layouts.single()
+            assertTrue("Dock label $i must fit at large text size",
+                layout.multiParagraph.maxIntrinsicWidth <= layout.layoutInput.constraints.maxWidth + 1f)
             val tab = bounds("dock-tab-$i")
             assertTrue(tab.width >= 48 * density && tab.height >= 48 * density)
         }
         rule.onNodeWithText("日志").performClick()
         rule.mainClock.advanceTimeBy(900)
-        assertTrue(abs(bounds("dock-slider").left - bounds("dock-tab-4").left) <= 2 * density)
+        assertTrue(abs(bounds("dock-slider").left - bounds("dock-tab-3").left) <= 2 * density)
         screenshot("dock-narrow-rtl-large-text")
     }
     @Test fun onlyTheRoundedHeaderAndDockBlurWhileTheirSurroundingsStaySharp() {

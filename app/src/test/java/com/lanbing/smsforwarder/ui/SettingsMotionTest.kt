@@ -37,7 +37,7 @@ class SettingsMotionTest {
             SideEffect { root = view.rootView }
             LiquidGlassTheme(dark = true) { SmsForwarderApp(0, 0, {}, {}, {}, {}) }
         }
-        rule.onNodeWithTag("dock-tab-3", useUnmergedTree = true).performClick()
+        rule.onNodeWithTag("dock-tab-2", useUnmergedTree = true).performClick()
         rule.mainClock.advanceTimeBy(700)
         rule.mainClock.autoAdvance = false
     }

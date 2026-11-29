@@ -95,7 +95,7 @@ class AboutSheetTest {
 
     @Test fun infoSheetCoversBothDockCornersAndBottomTapsDoNotReachTheDock() {
         launch()
-        val dockTarget = rule.onNodeWithTag("dock-tab-4", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
+        val dockTarget = rule.onNodeWithTag("dock-tab-3", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.center
         open()
         assertCoveredAndCapture("about-open")
         rule.onNode(isPopup()).performTouchInput { click(dockTarget) }

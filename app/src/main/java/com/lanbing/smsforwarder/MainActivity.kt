@@ -394,9 +394,10 @@ fun SmsForwarderApp(
     // UI state
     var logs by remember { mutableStateOf(LogStore.readAll(context)) }
     var logAutoRefresh by remember { mutableStateOf(true) }
-    var currentTab by rememberSaveable(key = "main-navigation-v31") { mutableStateOf(0) }
+    var currentTab by rememberSaveable(key = "main-navigation-v311") { mutableStateOf(0) }
+    var transferReceiving by rememberSaveable { mutableStateOf(false) }
     var settingsSection by rememberSaveable { mutableStateOf<SettingsSection?>(null) }
-    BackHandler(enabled = currentTab == 3 && settingsSection != null) { settingsSection = null }
+    BackHandler(enabled = currentTab == 2 && settingsSection != null) { settingsSection = null }
     var showTestDialog by remember { mutableStateOf(false) }
     var showAboutDialog by remember { mutableStateOf(false) }
     var showBootTipDialog by remember { mutableStateOf(false) }
@@ -429,14 +430,15 @@ fun SmsForwarderApp(
     
     val localShare = remember { com.lanbing.smsforwarder.localsend.LocalSendManager.get(context) }
     val shareEvent by com.lanbing.smsforwarder.localsend.LocalSendUiEvents.state.collectAsState()
-    com.lanbing.smsforwarder.ui.LocalSendLifecycle(localShare, (currentTab == 1 || currentTab == 2) && !showPrivacyDialog && prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false))
+    com.lanbing.smsforwarder.ui.LocalSendLifecycle(localShare, (currentTab == 1) && !showPrivacyDialog && prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false))
     LaunchedEffect(shareEvent?.id, showPrivacyDialog) {
         val event = shareEvent
         if (event != null && !showPrivacyDialog && prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false)) {
-            currentTab = if (event.receiveOnly) 2 else 1
+            currentTab = 1
+            transferReceiving = event.receiveOnly
             if (event.uris.isNotEmpty()) localShare.addUris(event.uris)
             event.text?.let { text ->
-                if (com.lanbing.smsforwarder.localsend.BarkImportParser.parse(text) != null) { localShare.receiveSharedText(text); currentTab = 2 }
+                if (com.lanbing.smsforwarder.localsend.BarkImportParser.parse(text) != null) { localShare.receiveSharedText(text); transferReceiving = true }
                 else localShare.addText(text)
             }
             com.lanbing.smsforwarder.localsend.LocalSendUiEvents.consume(event.id)
@@ -455,7 +457,7 @@ fun SmsForwarderApp(
                 } catch (_: Exception) { null }
             },
             onOpenChannel = { channel ->
-                currentTab = 3; settingsSection = SettingsSection.CHANNELS
+                currentTab = 2; settingsSection = SettingsSection.CHANNELS
                 editingChannel = channel; editChannelName = channel.name; editChannelTarget = channel.target
                 editChannelType = channel.type; editChannelTemplate = TextFieldValue(channel.messageTemplate.orEmpty())
                 editEncryptionKey = BarkKeyStore.read(context, channel.id, includePending = true).orEmpty()
@@ -490,7 +492,7 @@ fun SmsForwarderApp(
             onDismissRequest = { showEncryptionNotice = false },
             title = "v3.0 加密设置",
             content = { Text("Bark 通道已暂停发送。请编辑通道，在 Android 与 iPhone Bark 中设置相同加密密钥，再发送测试消息确认解密。原有规则与地址已保留，未配置前不会发送明文。") },
-            confirmButton = { TextButton(onClick = { currentTab = 3; settingsSection = SettingsSection.CHANNELS; showEncryptionNotice = false }) { Text("设置通道") } },
+            confirmButton = { TextButton(onClick = { currentTab = 2; settingsSection = SettingsSection.CHANNELS; showEncryptionNotice = false }) { Text("设置通道") } },
             dismissButton = { TextButton(onClick = { showEncryptionNotice = false }) { Text("稍后设置") } }
         )
     }
@@ -499,9 +501,9 @@ fun SmsForwarderApp(
         modifier = Modifier.liquidBackdrop(),
         containerColor = Color.Transparent,
         contentColor = MaterialTheme.colorScheme.onBackground,
-        topBar = { LiquidAppHeader(isEnabled, onAbout = { showAboutDialog = true },
-            title = settingsSection?.takeIf { currentTab == 3 }?.title,
-            onBack = if (currentTab == 3 && settingsSection != null) ({ settingsSection = null }) else null) },
+        topBar = { LiquidAppHeader(isEnabled, onAbout = { showAboutDialog = true }, localSend = currentTab == 1,
+            title = settingsSection?.takeIf { currentTab == 2 }?.title,
+            onBack = if (currentTab == 2 && settingsSection != null) ({ settingsSection = null }) else null) },
         bottomBar = { LiquidNavigationBar(currentTab, onSelected = { settingsSection = null; currentTab = it }) }
     ) { innerPadding ->
         CompositionLocalProvider(LocalGlassInsets provides innerPadding) {
@@ -570,9 +572,10 @@ fun SmsForwarderApp(
                         onQuickSetup = { showQuickSetupDialog = true },
                         hasChannels = channels.isNotEmpty()
                     )
-                    1 -> com.lanbing.smsforwarder.ui.LocalSendSendPage(localShare)
-                    2 -> com.lanbing.smsforwarder.ui.LocalSendReceivePage(localShare, onSettings = { currentTab = 3; settingsSection = SettingsSection.LOCALSEND })
-                    3 -> SettingsTab(
+                    1 -> com.lanbing.smsforwarder.ui.LocalSendTransferPage(localShare, receiving = transferReceiving,
+                        onReceivingChange = { transferReceiving = it },
+                        onSettings = { currentTab = 2; settingsSection = SettingsSection.LOCALSEND })
+                    2 -> SettingsTab(
                         keywordsContent = {
 KeywordTab(
                         channels = channels,
@@ -823,7 +826,7 @@ ChannelTab(
                         },
                         onStartService = onStartService
                     )
-                    4 -> com.lanbing.smsforwarder.ui.LocalSendLogHost(localShare) { LogTab(
+                    3 -> com.lanbing.smsforwarder.ui.LocalSendLogHost(localShare) { LogTab(
                         logs = logs,
                         autoRefresh = logAutoRefresh,
                         onRefresh = { logs = LogStore.readAll(context) },

@@ -173,8 +173,8 @@ val LocalGlassInsets = staticCompositionLocalOf<PaddingValues> { PaddingValues(0
     onSelected: (Int) -> Unit,
     navigationInsets: WindowInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
 ) {
-    val labels = listOf("首页", "发送", "接收", "设置", "日志")
-    val icons = listOf(Icons.Outlined.Home, Icons.AutoMirrored.Outlined.Label, Icons.Outlined.Cloud, Icons.Outlined.Settings, Icons.Outlined.History)
+    val labels = listOf("首页", "传输", "设置", "日志")
+    val icons = listOf(Icons.Outlined.Home, Icons.Outlined.Share, Icons.Outlined.Settings, Icons.Outlined.History)
     BoxWithConstraints(Modifier.fillMaxWidth().imePadding(), contentAlignment = Alignment.Center) {
         val sidePadding = if (maxWidth < 300.dp) 4.dp else 12.dp
         Box(Modifier.fillMaxWidth().windowInsetsPadding(navigationInsets).padding(horizontal = sidePadding, vertical = 6.dp), contentAlignment = Alignment.Center) {
@@ -201,7 +201,7 @@ val LocalGlassInsets = staticCompositionLocalOf<PaddingValues> { PaddingValues(0
                             .testTag("dock-tab-$index"),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)) {
-                            if (index == 1 || index == 2) LocalSendIcon(receiving = index == 2, tint = tint,
+                            if (index == 1) LocalSendIcon(tint = tint,
                                 modifier = Modifier.size(30.dp).testTag("dock-icon-$index"))
                             else Icon(icons[index], contentDescription = null, tint = tint,
                                 modifier = Modifier.size(30.dp).testTag("dock-icon-$index"))
@@ -229,26 +229,37 @@ val LocalGlassInsets = staticCompositionLocalOf<PaddingValues> { PaddingValues(0
     }
 }
 
+@Composable fun LocalSendIdentityIcon(modifier: Modifier = Modifier) {
+    Box(modifier.background(Color(0xFF008080)), contentAlignment = Alignment.Center) {
+        Icon(painterResource(R.drawable.localsend_logo), contentDescription = null,
+            tint = Color.White, modifier = Modifier.fillMaxSize().padding(3.dp))
+    }
+}
+
 @Composable fun LiquidAppHeader(
     enabled: Boolean,
     onAbout: () -> Unit,
     statusInsets: WindowInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout).union(WindowInsets.captionBar),
     title: String? = null,
-    onBack: (() -> Unit)? = null
+    onBack: (() -> Unit)? = null,
+    localSend: Boolean = false
 ) {
     Box(Modifier.fillMaxWidth()) {
         Box(Modifier.fillMaxWidth().windowInsetsPadding(statusInsets).padding(horizontal = 16.dp, vertical = 7.dp)) {
         Row(Modifier.fillMaxWidth().liquidChrome().padding(horizontal = 16.dp, vertical = 10.dp).testTag("app-header"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            if (onBack == null) AppIdentityIcon(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)))
+            if (onBack == null) {
+                if (localSend) LocalSendIdentityIcon(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).testTag("localsend-header-icon"))
+                else AppIdentityIcon(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)))
+            }
             else IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回设置", tint = MaterialTheme.colorScheme.onSurface)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title ?: "短信转发助手", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(title ?: if (localSend) "LocalSend文件传输" else "短信转发助手", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(6.dp).background(if (enabled) Color(0xFF23956F) else MaterialTheme.colorScheme.outline, CircleShape))
-                    Text(if (onBack != null) "设置" else if (enabled) "服务运行中" else "服务已停止", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(if (onBack != null) "设置" else if (enabled) "转发服务运行中" else "转发服务已停止", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             IconButton(onClick = onAbout, modifier = Modifier.size(48.dp).clip(CircleShape).background(MaterialTheme.colorScheme.primaryContainer.copy(alpha = .55f))) {
