@@ -55,6 +55,7 @@ data class LocalSendState(
     val results: List<SharedResult> = emptyList(), val history: List<TransferEntry> = emptyList(),
     val busy: Boolean = false, val error: String? = null,
     val destination: String = "应用内接收文件夹", val gallery: Boolean = true,
+    val destinationConfigured: Boolean = false,
     val autoTrusted: Boolean = false, val pinEnabled: Boolean = false,
     val outboundPinRequired: LocalPeer? = null,
     val trustedDevices: Map<String, String> = emptyMap(), val importRequest: BarkImportCandidate? = null,

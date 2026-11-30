@@ -41,26 +41,10 @@ import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
         state.importRequest?.let { candidate = it; stage = 0; manager.consumeBarkImport() }
     }
     val incoming = state.incoming
+    val chooseDestination = rememberLocalSendDestinationPicker(manager)
     if (incoming != null && candidate == null) {
-        var selected by remember(incoming.id) { mutableStateOf(incoming.files.map { it.id }.toSet()) }
-        var rememberDevice by remember(incoming.id) { mutableStateOf(false) }
-        AlertDialog(onDismissRequest = manager::reject, title = { Text("${incoming.peer.alias} 想分享内容") }, text = {
-            Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (incoming.peer.trusted) "HTTPS · 已确认设备" else "HTTPS · 首次连接，请核对来源", style = MaterialTheme.typography.bodySmall)
-                if (!incoming.peer.trusted) Text(incoming.peer.fingerprint.chunked(8).joinToString(" "), style = MaterialTheme.typography.bodySmall)
-                if (incoming.message != null) {
-                    Text("一段纯文本，接受后查看。", style = MaterialTheme.typography.bodyMedium)
-                } else {
-                    Text("${incoming.files.size} 个文件 · ${shareSize(incoming.files.sumOf { it.size })}", style = MaterialTheme.typography.bodyMedium)
-                    incoming.files.forEach { file -> Row(Modifier.fillMaxWidth().toggleable(file.id in selected, onValueChange = { value -> selected = if (value) selected + file.id else selected - file.id }), verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(file.id in selected, null)
-                        Column(Modifier.weight(1f).padding(vertical = 6.dp)) { Text(file.name, style = MaterialTheme.typography.bodyMedium); Text(shareSize(file.size), style = MaterialTheme.typography.bodySmall) }
-                    } }
-                }
-                Text("保存到${state.destination}；同名文件另存副本。", style = MaterialTheme.typography.bodySmall)
-                if (!incoming.peer.trusted) Row(Modifier.toggleable(rememberDevice, onValueChange = { rememberDevice = it }), verticalAlignment = Alignment.CenterVertically) { Checkbox(rememberDevice, null); Text("我已核对并记住这台设备", style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f)) }
-            }
-        }, confirmButton = { TextButton(onClick = { if (rememberDevice) manager.trust(incoming.peer); manager.accept(selected) }, enabled = selected.isNotEmpty()) { Text("接收") } }, dismissButton = { TextButton(onClick = manager::reject) { Text("拒绝") } })
+        LocalSendIncomingDialog(incoming, state, chooseDestination, { manager.setDestination(null) },
+            { selected, rememberDevice -> if (rememberDevice) manager.trust(incoming.peer); manager.accept(selected) }, manager::reject)
     }
     state.outboundPinRequired?.let { peer ->
         var value by remember(peer.id) { mutableStateOf("") }

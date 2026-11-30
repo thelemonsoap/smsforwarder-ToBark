@@ -32,7 +32,8 @@ class LocalSendManager internal constructor(
     private val prefs = context.getSharedPreferences("localsend_preferences_v1", Context.MODE_PRIVATE)
     private val stateLock = Any()
     private val _state = MutableStateFlow(LocalSendState(alias = prefs.getString("alias", android.os.Build.MODEL).orEmpty(),
-        destination = if (prefs.getString("destination", null) == null) "应用内接收文件夹" else "已授权的文件夹",
+        destination = if (prefs.getString("destination", null) == null) "应用内接收文件夹" else prefs.getString("destination_name", "已授权的文件夹").orEmpty(),
+        destinationConfigured = prefs.getBoolean("destination_configured", prefs.contains("destination")),
         gallery = prefs.getBoolean("gallery", true), autoTrusted = prefs.getBoolean("auto_trusted", false), pinEnabled = prefs.getBoolean("pin_enabled", false),
         trustedDevices = prefs.all.filterKeys { it.startsWith("trusted_") }.mapKeys { it.key.removePrefix("trusted_") }.mapValues { it.value.toString() } ))
     val state = _state.asStateFlow()
@@ -74,7 +75,30 @@ class LocalSendManager internal constructor(
     fun setGallery(value: Boolean) { prefs.edit().putBoolean("gallery", value).apply(); patch { it.copy(gallery = value) } }
     fun setAutoTrusted(value: Boolean) { prefs.edit().putBoolean("auto_trusted", value).apply(); patch { it.copy(autoTrusted = value) } }
     fun setPinEnabled(value: Boolean) { if (value) pinValue(); prefs.edit().putBoolean("pin_enabled", value).apply(); patch { it.copy(pinEnabled = value) } }
-    fun setDestination(uri: Uri?) { prefs.edit().apply { if (uri == null) remove("destination") else putString("destination", uri.toString()) }.apply(); patch { it.copy(destination = if (uri == null) "应用内接收文件夹" else "已授权的文件夹") } }
+    /** A null URI is an explicit choice of the private inbox, never a cancelled picker. */
+    @Synchronized fun setDestination(uri: Uri?) {
+        val firstChoice = !_state.value.destinationConfigured
+        val name = if (uri == null) "应用内接收文件夹" else {
+            // isTreeUri() was only made public in API24; use the same tree-URI shape on API23.
+            require(uri.scheme == "content" && uri.pathSegments.size >= 2 && uri.pathSegments[0] == "tree") { "请选择系统文件夹" }
+            context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION)
+            runCatching {
+                val document = android.provider.DocumentsContract.buildDocumentUriUsingTree(uri, android.provider.DocumentsContract.getTreeDocumentId(uri))
+                context.contentResolver.query(document, arrayOf(android.provider.OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0)?.filter { it.code >= 32 && it.code != 127 }?.take(96)?.takeIf(String::isNotBlank) else null
+                }
+            }.getOrNull() ?: "已选择的文件夹"
+        }
+        check(prefs.edit().apply {
+            if (uri == null) remove("destination") else putString("destination", uri.toString())
+            putString("destination_name", name).putBoolean("destination_configured", true)
+            // The first destination choice applies to all files. The setup UI explains that
+            // gallery saving can be re-enabled later; existing users' gallery choice is kept.
+            if (firstChoice) putBoolean("gallery", false)
+        }.commit()) { "无法保存目录设置" }
+        patch { it.copy(destination = name, destinationConfigured = true, gallery = if (firstChoice) false else it.gallery,
+            error = if (it.error == "请先选择文件保存目录") null else it.error) }
+    }
     private fun destination(): Uri? = prefs.getString("destination", null)?.let(Uri::parse)
 
     fun visible(value: Boolean) {
@@ -89,7 +113,7 @@ class LocalSendManager internal constructor(
         if (server != null) return
         val ownIdentity = identity ?: identityProvider().also { identity = it }
         val incoming = LocalSendReceiver(storage, { _state.value.receiving }, ::consent, ::trusted,
-            { _state.value.autoTrusted }, { if (_state.value.pinEnabled) pinValue() else null }, ::destination,
+            { _state.value.autoTrusted && _state.value.destinationConfigured }, { if (_state.value.pinEnabled) pinValue() else null }, ::destination,
             { _state.value.gallery }, { offer -> patch { it.copy(incoming = offer) } },
             { progress -> patch { it.copy(progress = progress) } },
             { entry, results -> patch { it.copy(results = results, history = (listOf(entry) + it.history).take(50)) }; saveHistory() })
@@ -306,7 +330,11 @@ class LocalSendManager internal constructor(
             patch { it.copy(receiving = false) }; receiver?.cancelByUser(); stopIfIdle()
         }
     }
-    fun accept(ids: Set<String>) = receiver?.accept(ids)
+    fun accept(ids: Set<String>) {
+        val incoming = _state.value.incoming ?: return
+        if (incoming.message == null && !_state.value.destinationConfigured) { error("请先选择文件保存目录"); return }
+        receiver?.accept(ids)
+    }
     fun reject() = receiver?.reject()
     fun send(peers: List<LocalPeer>) {
         val items = _state.value.selected

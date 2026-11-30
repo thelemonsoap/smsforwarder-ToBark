@@ -15,6 +15,9 @@ import com.lanbing.smsforwarder.Channel
 import com.lanbing.smsforwarder.ChannelType
 import com.lanbing.smsforwarder.localsend.LocalSendManager
 import com.lanbing.smsforwarder.localsend.LocalSendState
+import com.lanbing.smsforwarder.localsend.LocalPeer
+import com.lanbing.smsforwarder.localsend.IncomingFile
+import com.lanbing.smsforwarder.localsend.IncomingOffer
 import org.junit.Assert.*
 import org.junit.Rule
 import org.junit.Test
@@ -141,5 +144,40 @@ class LocalSendUiTest {
         assertEquals("待发送内容", manager.state.value.selected.single().text)
         rule.onNodeWithTag("dock-tab-1", useUnmergedTree = true).assertIsSelected()
         rule.onNodeWithTag("dock-tab-4", useUnmergedTree = true).assertDoesNotExist()
+    }
+    @Test fun firstFileNeedsAnExplicitDirectoryChoiceAndStillAsksForAcceptance() {
+        val offer = IncomingOffer("first-file", LocalPeer("192.168.1.2", alias = "我的 Mac", fingerprint = "a".repeat(64)),
+            listOf(IncomingFile("file", "资料/说明.txt", 8, "text/plain")))
+        var accepted: Set<String>? = null
+        var pickerOpened = false
+        content {
+            var state by remember { mutableStateOf(LocalSendState()) }
+            LocalSendIncomingDialog(offer, state, { pickerOpened = true },
+                { state = state.copy(destinationConfigured = true, gallery = false) },
+                { ids, _ -> accepted = ids }, {})
+        }
+        rule.onNodeWithTag("localsend-destination-setup").assertIsDisplayed()
+        rule.onNodeWithText("接收").assertIsNotEnabled()
+        capture("first-receive-directory")
+        rule.onNodeWithText("选择保存目录").performClick()
+        assertTrue(pickerOpened)
+        // A cancelled picker returns no directory and leaves the original confirmation pending.
+        rule.onNodeWithText("接收").assertIsNotEnabled()
+        rule.onNodeWithText("使用应用内接收文件夹").performScrollTo().performClick()
+        rule.onNodeWithTag("localsend-destination-setup").assertDoesNotExist()
+        rule.onNodeWithText("接收").assertIsEnabled()
+        assertNull(accepted)
+        rule.onNodeWithText("接收").performClick()
+        assertEquals(setOf("file"), accepted)
+    }
+
+    @Test fun plainTextDoesNotAskForAFileDirectory() {
+        val offer = IncomingOffer("text", LocalPeer("192.168.1.2", alias = "我的 Mac", fingerprint = "a".repeat(64)),
+            listOf(IncomingFile("message", "message.txt", 5, "text/plain")), message = "hello")
+        var accepted = false
+        content { LocalSendIncomingDialog(offer, LocalSendState(), { fail("No picker expected") }, { fail("No directory choice expected") }, { _, _ -> accepted = true }, {}) }
+        rule.onNodeWithTag("localsend-destination-setup").assertDoesNotExist()
+        rule.onNodeWithText("接收").assertIsEnabled().performClick()
+        assertTrue(accepted)
     }
 }

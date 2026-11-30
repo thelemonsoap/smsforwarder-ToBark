@@ -32,7 +32,7 @@ class LocalSendOfficialInteropTest {
         val alias = "SMSForwarder-Interop-${java.util.UUID.randomUUID().toString().take(8)}"
         context.getSharedPreferences("localsend_preferences_v1", Context.MODE_PRIVATE).edit().clear().putString("alias", alias).putBoolean("gallery", false).commit()
         ShadowStatFs.registerStats(context.filesDir.path, 4096, 1_000_000, 1_000_000)
-        return LocalSendManager(context) { LocalSendSecurityTest.identity("SMSForwarder-Interop") }.also { it.startBlocking() }
+        return LocalSendManager(context) { LocalSendSecurityTest.identity("SMSForwarder-Interop") }.also { it.setDestination(null); it.startBlocking() }
     }
     private fun waitFor(reason: String, condition: () -> Boolean) {
         val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(40)

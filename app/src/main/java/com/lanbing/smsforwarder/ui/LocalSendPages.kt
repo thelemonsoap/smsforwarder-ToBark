@@ -274,10 +274,7 @@ private fun mediaIcon(mime: String): ImageVector = when {
     LaunchedEffect(state.incoming?.id) { if (state.incoming != null) showCode = false }
     var alias by remember(state.alias) { mutableStateOf(state.alias) }
     val context = LocalContext.current
-    val destination = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let {
-        try { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION); manager.setDestination(it) }
-        catch (_: Exception) { android.widget.Toast.makeText(context, "目录授权失败，请重新选择", android.widget.Toast.LENGTH_LONG).show() }
-    } }
+    val chooseDestination = rememberLocalSendDestinationPicker(manager)
     val saveText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         val text = state.results.singleOrNull()?.text
         if (uri != null && text != null) manager.saveText(text, uri)
@@ -313,7 +310,7 @@ private fun mediaIcon(mime: String): ImageVector = when {
         }
         item { ShareCard {
             Text("接收偏好", style = MaterialTheme.typography.titleMedium)
-            ListItem(headlineContent = { Text("保存位置") }, supportingContent = { Text(state.destination) }, leadingContent = { Icon(Icons.Outlined.Folder, null) }, trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) }, modifier = Modifier.clickable { destination.launch(null) }, colors = ListItemDefaults.colors(containerColor = Color.Transparent))
+            ListItem(headlineContent = { Text("保存位置") }, supportingContent = { Text(if (state.destinationConfigured) state.destination else "首次接收文件时选择") }, leadingContent = { Icon(Icons.Outlined.Folder, null) }, trailingContent = { Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null) }, modifier = Modifier.clickable(onClick = chooseDestination), colors = ListItemDefaults.colors(containerColor = Color.Transparent))
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("媒体保存到相册"); Text(if (Build.VERSION.SDK_INT >= 29) "图片和视频；其他格式保存到文件夹" else "Android 9 及以下使用接收文件夹保存", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(state.gallery && Build.VERSION.SDK_INT >= 29, manager::setGallery, enabled = Build.VERSION.SDK_INT >= 29) }
             TextButton(onClick = onSettings) { Text("设备、PIN 与接收确认设置") }
         } }
