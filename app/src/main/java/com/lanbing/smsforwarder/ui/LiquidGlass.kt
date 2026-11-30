@@ -256,7 +256,7 @@ val LocalGlassInsets = staticCompositionLocalOf<PaddingValues> { PaddingValues(0
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回设置", tint = MaterialTheme.colorScheme.onSurface)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title ?: if (localSend) "LocalSend文件传输" else "短信转发助手", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(title ?: if (localSend) "LocalSend文件传输" else "iForwarder", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(6.dp).background(if (enabled) Color(0xFF23956F) else MaterialTheme.colorScheme.outline, CircleShape))
                     Text(if (onBack != null) "设置" else if (enabled) "转发服务运行中" else "转发服务已停止", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

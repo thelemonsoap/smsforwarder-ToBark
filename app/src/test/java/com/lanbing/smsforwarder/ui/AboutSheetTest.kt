@@ -83,7 +83,11 @@ class AboutSheetTest {
         // The full-width opaque lower edge must cover BOTH previous dock corners and any nav gap.
         for (x in listOf(1, (12 * density).toInt(), popup.width / 2, popup.width - (12 * density).toInt(), popup.width - 2)) {
             for (y in listOf(popup.height - 2, popup.height - (4 * density).toInt())) {
-                assertEquals("Dock must not show through at ($x,$y)", surface, popup.getPixel(x, y))
+                val pixel = popup.getPixel(x, y)
+                // Scrollable attribution text can cross the center sample as glyph metrics
+                // change. Full opacity proves coverage there; both corners must stay surface.
+                assertEquals("Lower edge must remain opaque at ($x,$y)", 255, android.graphics.Color.alpha(pixel))
+                if (x != popup.width / 2) assertEquals("Dock must not show through at ($x,$y)", surface, pixel)
             }
         }
         for (y in (popup.height - 72 * density).toInt() until popup.height step (4 * density).toInt()) {

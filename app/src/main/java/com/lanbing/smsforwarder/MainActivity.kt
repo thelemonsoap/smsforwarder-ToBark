@@ -1633,7 +1633,7 @@ ChannelTab(
             title = "重要提示",
             content = {
                 Text(
-                    text = "要让开机自启动正常工作，您还需要在系统设置中开启应用的自启动权限。\n\n通常在：设置 → 应用管理 → 短信转发助手 → 权限管理/自启动管理",
+                    text = "要让开机自启动正常工作，您还需要在系统设置中开启应用的自启动权限。\n\n通常在：设置 → 应用管理 → iForwarder → 权限管理/自启动管理",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2220,7 +2220,7 @@ fun PermissionExplanationDialog(
                 )
                 Spacer(modifier = Modifier.height(12.dp))
                 Text(
-                    "短信转发助手需要以下权限才能正常工作：\n\n• 短信权限：用于接收并识别短信内容\n• 通知权限：用于显示服务运行状态和提醒\n\n请在系统设置中开启这些权限。",
+                    "iForwarder 需要以下权限才能正常工作：\n\n• 短信权限：用于接收并识别短信内容\n• 通知权限：用于显示服务运行状态和提醒\n\n请在系统设置中开启这些权限。",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -2282,12 +2282,12 @@ fun PrivacyPolicyDialog(
                 PolicyScrollableColumn(modifier = Modifier.weight(1f)) {
                     PolicySection(title = "概述") {
                         Text(
-                            "短信转发助手（以下简称\"我们\"）非常重视用户的隐私保护。本隐私政策说明了我们如何收集、使用、存储和保护您的个人信息。使用我们的应用即表示您同意本政策中描述的做法。",
+                            "iForwarder（以下简称\"我们\"）非常重视用户的隐私保护。本隐私政策说明了我们如何收集、使用、存储和保护您的个人信息。使用我们的应用即表示您同意本政策中描述的做法。",
                             style = MaterialTheme.typography.bodyMedium,
                             lineHeight = 22.sp
                         )
                         Spacer(modifier = Modifier.height(12.dp))
-                        PolicyBullet("应用名称：短信转发助手")
+                        PolicyBullet("应用名称：iForwarder")
                         PolicyBullet("开发者：华昊科技有限公司")
                         PolicyBullet("联系邮箱：support@smsforwarder.cn")
                         PolicyBullet("官方网站：https://smsforwarder.cn/")
@@ -3188,7 +3188,7 @@ fun AboutDialog(onDismiss: () -> Unit) {
                 com.lanbing.smsforwarder.ui.AppIdentityIcon(Modifier.size(72.dp).clip(RoundedCornerShape(20.dp)))
                 Spacer(modifier = Modifier.height(20.dp))
                 Text(
-                    "短信转发助手",
+                    "iForwarder",
                     style = MaterialTheme.typography.headlineSmall,
                     fontWeight = FontWeight.Bold
                 )

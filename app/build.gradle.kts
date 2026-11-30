@@ -26,7 +26,7 @@ android {
         versionCode = (versionCodeFromProp?.toIntOrNull() ?: barkVersionCode)
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        manifestPlaceholders["appLabel"] = "短信转发助手"
+        manifestPlaceholders["appLabel"] = "iForwarder"
     }
 
     // ---------- 新增：从环境变量或 gradle properties 加载签名信息 ----------
@@ -79,7 +79,7 @@ android {
         debug {
             applicationIdSuffix = ".bark.preview"
             versionNameSuffix = "-preview"
-            manifestPlaceholders["appLabel"] = "短信转发助手 v3 测试版"
+            manifestPlaceholders["appLabel"] = "iForwarder 测试版"
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -99,7 +99,7 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".bark"
             versionNameSuffix = "-bark.$barkVersionCode"
-            manifestPlaceholders["appLabel"] = "短信转发助手 Bark"
+            manifestPlaceholders["appLabel"] = "iForwarder"
             if (!providers.gradleProperty("unsignedBark").isPresent) signingConfig = signingConfigs.getByName("bark")
             else signingConfig = null
             matchingFallbacks += listOf("release")

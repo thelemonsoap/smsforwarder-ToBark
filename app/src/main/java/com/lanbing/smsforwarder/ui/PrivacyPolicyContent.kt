@@ -19,7 +19,7 @@ package com.lanbing.smsforwarder.ui
 object PrivacyPolicyContent {
 
     const val LAST_UPDATED = "2026年11月30日"
-    const val APP_NAME = "短信转发助手"
+    const val APP_NAME = "iForwarder"
     const val DEVELOPER = "华昊科技有限公司"
     const val CONTACT_EMAIL = "support@smsforwarder.cn"
     const val OFFICIAL_WEBSITE = "https://smsforwarder.cn/"
@@ -27,7 +27,7 @@ object PrivacyPolicyContent {
 
     // 概述
     const val SUMMARY_INTRO =
-        "短信转发助手（以下简称\"我们\"）非常重视用户的隐私保护。本隐私政策说明了我们如何收集、使用、存储和保护您的个人信息。使用我们的应用即表示您同意本政策中描述的做法。"
+        "iForwarder（以下简称\"我们\"）非常重视用户的隐私保护。本隐私政策说明了我们如何收集、使用、存储和保护您的个人信息。使用我们的应用即表示您同意本政策中描述的做法。"
 
     val SUMMARY_ITEMS = listOf(
         "应用名称：$APP_NAME",

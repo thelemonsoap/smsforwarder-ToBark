@@ -151,8 +151,8 @@ object ConfigManager {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/json"
                 putExtra(Intent.EXTRA_STREAM, fileUri)
-                putExtra(Intent.EXTRA_SUBJECT, "短信转发助手配置")
-                putExtra(Intent.EXTRA_TEXT, "这是我的短信转发助手配置文件")
+                putExtra(Intent.EXTRA_SUBJECT, "iForwarder 配置")
+                putExtra(Intent.EXTRA_TEXT, "这是我的 iForwarder 配置文件")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
 

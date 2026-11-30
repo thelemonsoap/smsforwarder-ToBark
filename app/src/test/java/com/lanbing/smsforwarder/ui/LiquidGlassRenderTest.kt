@@ -98,7 +98,7 @@ class LiquidGlassRenderTest {
                 nav(label).assertIsSelected()
                 if (index == 0) {
                     assertReadableHeading("转发中心")
-                    assertReadableHeading("短信转发助手")
+                    assertReadableHeading("iForwarder")
                 }
                 if (index == 1) {
                     rule.onNodeWithText("LocalSend文件传输").assertIsDisplayed()

@@ -245,7 +245,7 @@ class SmsForegroundService : Service() {
             Log.w(TAG, "构建通知失败，使用回退方案", t)
             // fallback: 直接使用编译时资源，确保 smallIcon 不会回退到系统占位
             NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL_ID)
-                .setContentTitle("短信转发助手")
+                .setContentTitle("iForwarder")
                 .setContentText("服务正在运行")
                 .setSmallIcon(R.drawable.ic_stat_notification)
                 .setOngoing(true)
@@ -328,7 +328,7 @@ class SmsForegroundService : Service() {
         val latest = LogStore.latest(this)
 
         val builder = NotificationCompat.Builder(this, Constants.NOTIFICATION_CHANNEL_ID)
-            .setContentTitle("短信转发助手 - $status")
+            .setContentTitle("iForwarder - $status")
             .setContentText(latest)
             .setSmallIcon(R.drawable.ic_stat_notification)
             .setOngoing(true)

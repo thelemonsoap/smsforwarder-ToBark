@@ -107,7 +107,7 @@ object WebhookSender {
     fun sendTestMessage(webhookUrl: String, type: ChannelType, channelName: String? = null, encryptionKey: String? = null): ForwardResult {
         val params = MessageTemplateRenderer.TemplateParams(
             sender = "10086",
-            content = "【短信转发助手】这是一条测试消息，用于验证通道配置是否正常。\n如果您收到此消息，说明配置成功！",
+            content = "【iForwarder】这是一条测试消息，用于验证通道配置是否正常。\n如果您收到此消息，说明配置成功！",
             receiverPhone = null,
             verificationCode = "123456",
             matchedKeyword = "测试",
