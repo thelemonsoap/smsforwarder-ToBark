@@ -84,7 +84,8 @@ private fun mediaIcon(mime: String): ImageVector = when {
     else -> Icons.Outlined.InsertDriveFile
 }
 @Composable private fun ShareCard(content: @Composable ColumnScope.() -> Unit) {
-    LiquidCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp), content = content) }
+    val compact = compactLandscape()
+    LiquidCard(Modifier.fillMaxWidth()) { Column(Modifier.padding(if (compact) 12.dp else 17.dp), verticalArrangement = Arrangement.spacedBy(if (compact) 8.dp else 10.dp), content = content) }
 }
 @Composable private fun ShareFileRow(name: String, detail: String, icon: ImageVector, trailing: (@Composable () -> Unit)? = null) {
     Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -113,31 +114,43 @@ private fun mediaIcon(mime: String): ImageVector = when {
 ) {
     val insets = LocalGlassInsets.current
     Column(Modifier.fillMaxSize()) {
-        Column(Modifier.fillMaxWidth().padding(top = insets.calculateTopPadding() + 12.dp,
-            start = 16.dp, end = 16.dp, bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            LiquidPageHeading("传输", "LocalSend · 分享给附近的设备\n对方设备需安装 LocalSend 或支持相关协议")
-            Surface(Modifier.fillMaxWidth().testTag("file-transfer-mode-banner"),
-                shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface) {
-                Row(Modifier.padding(4.dp).selectableGroup()) {
-                    listOf(false to "发送", true to "接收").forEach { (mode, title) ->
-                        val selected = receiving == mode
-                        Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
-                            .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
-                            .selectable(selected, role = Role.Tab, onClick = { onReceivingChange(mode) })
-                            .heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp)
-                            .testTag(if (mode) "file-transfer-mode-receive" else "file-transfer-mode-send"),
-                            contentAlignment = Alignment.Center) {
-                            Text(title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
-                                color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                    }
+        val compact = compactLandscape()
+        Column(Modifier.fillMaxWidth().padding(top = insets.calculateTopPadding() + if (compact) 2.dp else 12.dp,
+            start = 16.dp, end = 16.dp, bottom = if (compact) 4.dp else 8.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            if (compact) Row(Modifier.fillMaxWidth().testTag("transfer-compact-heading"),
+                horizontalArrangement = Arrangement.spacedBy(16.dp), verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("LocalSend · 分享给附近的设备", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface)
+                    Text("对方设备需安装 LocalSend 或支持相关协议", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                LocalSendModeSwitch(receiving, onReceivingChange, Modifier.width(240.dp))
+            } else {
+                LiquidPageHeading("传输", "LocalSend · 分享给附近的设备\n对方设备需安装 LocalSend 或支持相关协议")
+                LocalSendModeSwitch(receiving, onReceivingChange, Modifier.fillMaxWidth())
             }
         }
         Box(Modifier.weight(1f)) {
             CompositionLocalProvider(LocalGlassInsets provides PaddingValues(bottom = insets.calculateBottomPadding())) {
                 if (receiving) LocalSendReceivePage(manager, onSettings, showHeading = false)
                 else LocalSendSendPage(manager, showHeading = false)
+            }
+        }
+    }
+}
+
+@Composable private fun LocalSendModeSwitch(receiving: Boolean, onChange: (Boolean) -> Unit, modifier: Modifier) {
+    Surface(modifier.testTag("file-transfer-mode-banner"), shape = RoundedCornerShape(14.dp), color = MaterialTheme.colorScheme.surface) {
+        Row(Modifier.padding(4.dp).selectableGroup()) {
+            listOf(false to "发送", true to "接收").forEach { (mode, title) ->
+                val selected = receiving == mode
+                Box(Modifier.weight(1f).clip(RoundedCornerShape(10.dp))
+                    .background(if (selected) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                    .selectable(selected, role = Role.Tab, onClick = { onChange(mode) })
+                    .heightIn(min = 40.dp).padding(horizontal = 12.dp, vertical = 8.dp)
+                    .testTag(if (mode) "file-transfer-mode-receive" else "file-transfer-mode-send"), contentAlignment = Alignment.Center) {
+                    Text(title, style = MaterialTheme.typography.labelLarge, textAlign = TextAlign.Center,
+                        color = if (selected) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
         }
     }
@@ -160,21 +173,23 @@ private fun mediaIcon(mime: String): ImageVector = when {
         uris.forEach { uri -> runCatching { context.contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION) } }
         manager.addUris(uris)
     }
+    val pickMedia = rememberLocalSendMediaPicker(manager)
     val folder = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri -> uri?.let {
         runCatching { context.contentResolver.takePersistableUriPermission(it, Intent.FLAG_GRANT_READ_URI_PERMISSION) }
         manager.addFolder(it, zip)
     } }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = glassPagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (showHeading) item { LiquidPageHeading("传输", "LocalSend · 分享给附近的设备\n对方设备需安装 LocalSend 或支持相关协议") }
-        item { ShareError(state, manager) }
+        if (state.error != null) item { ShareError(state, manager) }
         state.progress?.takeIf { !it.incoming }?.let { progress -> item { LocalSendProgressCard(progress, manager) } }
         item { ShareCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("添加内容", style = MaterialTheme.typography.titleMedium)
                 Text("发送原文件", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
-            LocalSendContentChoices(onMedia = { files.launch(arrayOf("image/*", "video/*", "audio/*")) },
+            LocalSendContentChoices(onMedia = pickMedia,
                 onText = { text = ""; textDialog = true }, onFile = { files.launch(arrayOf("*/*")) }, onFolder = { zip = false; folderDialog = true })
+            TextButton(onClick = { files.launch(arrayOf("audio/*")) }, modifier = Modifier.testTag("localsend-pick-audio")) { Icon(Icons.Outlined.AudioFile, null, Modifier.size(18.dp)); Spacer(Modifier.width(6.dp)); Text("选择音频") }
             if (state.busy) { LinearProgressIndicator(Modifier.fillMaxWidth()); Text("正在读取所选内容…", style = MaterialTheme.typography.bodySmall) }
             if (state.selected.isEmpty()) Text("支持多选照片、视频、音频和文件。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else {
@@ -258,7 +273,7 @@ private fun mediaIcon(mime: String): ImageVector = when {
         val options = listOf(Triple("媒体", Icons.Outlined.PermMedia, onMedia), Triple("文本", Icons.Outlined.TextFields, onText), Triple("文件", Icons.Outlined.InsertDriveFile, onFile), Triple("文件夹", Icons.Outlined.FolderOpen, onFolder))
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             options.chunked(columns).forEach { row -> Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                row.forEach { (title, icon, click) -> Surface(onClick = click, modifier = Modifier.weight(1f), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
+                row.forEach { (title, icon, click) -> Surface(onClick = click, modifier = Modifier.weight(1f).testTag("localsend-content-$title"), shape = RoundedCornerShape(20.dp), color = MaterialTheme.colorScheme.surfaceVariant) {
                     Column(Modifier.padding(horizontal = 5.dp, vertical = 14.dp).heightIn(min = 55.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(7.dp)) { Icon(icon, null, Modifier.size(25.dp)); Text(title, style = MaterialTheme.typography.bodySmall) }
                 } }
             } }
@@ -281,7 +296,7 @@ private fun mediaIcon(mime: String): ImageVector = when {
     }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = glassPagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         if (showHeading) item { LiquidPageHeading("传输", "LocalSend · 接收附近设备的分享\n对方设备需安装 LocalSend 或支持相关协议") }
-        item { ShareError(state, manager) }
+        if (state.error != null) item { ShareError(state, manager) }
         item { ShareCard {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 LocalSendIcon(true, tint = MaterialTheme.colorScheme.onSurface)

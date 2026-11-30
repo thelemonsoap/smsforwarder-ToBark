@@ -133,6 +133,7 @@ internal fun PushTemplateEditor(kind: PushTemplateKind, appName: String?, initia
                     if (unknown.isNotEmpty()) Text("未识别的变量将原样发送：${unknown.joinToString()}",style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.tertiary)
                     TemplateVariablesMenu(variables.map { it.token to it.description },
                         onInsert={ token -> value=insertTemplateVariable(value,token) },stateKey=kind.id+scope.orEmpty())
+                    if (kind == PushTemplateKind.HOTSPOT_ENABLED) Text("热点名称可不填写。密码变量仅在热点提醒中主动开启‘附带热点密码’且已填写密码时有值；关闭后即使模板保留变量也不会附带。预览使用示例密码。", style = MaterialTheme.typography.bodySmall)
                     Text("预览（示例数据）",style=MaterialTheme.typography.titleSmall)
                     Surface(shape=GlassShapes.container,color=MaterialTheme.colorScheme.surfaceVariant) {
                         Text(preview,Modifier.fillMaxWidth().padding(12.dp).testTag("push-template-preview"),style=MaterialTheme.typography.bodyMedium)

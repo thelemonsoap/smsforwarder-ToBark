@@ -348,7 +348,7 @@ fun SmsForwarderApp(
 
     var channels by remember(configUpdateTrigger) { mutableStateOf(loadChannels(prefs)) }
     var showEncryptionNotice by remember(configUpdateTrigger) {
-        mutableStateOf(channels.any { it.type == ChannelType.GENERIC_WEBHOOK &&
+        mutableStateOf(channels.any { it.type == ChannelType.GENERIC_WEBHOOK && it.barkEncryptionEnabled &&
             BarkKeyStore.read(context, it.id) == null })
     }
     var configs by remember(configUpdateTrigger) { mutableStateOf(loadConfigs(prefs)) }
@@ -378,6 +378,7 @@ fun SmsForwarderApp(
     var editChannelTarget by remember { mutableStateOf("") }
     var editChannelType by remember { mutableStateOf(ChannelType.WECHAT) }
     var editEncryptionKey by remember { mutableStateOf("") }
+    var editBarkEncryptionEnabled by remember { mutableStateOf(true) }
     var editChannelTemplate by remember { mutableStateOf(TextFieldValue("")) }
 
     var editingConfig by remember { mutableStateOf<KeywordConfig?>(null) }
@@ -461,6 +462,7 @@ fun SmsForwarderApp(
                 editingChannel = channel; editChannelName = channel.name; editChannelTarget = channel.target
                 editChannelType = channel.type; editChannelTemplate = TextFieldValue(channel.messageTemplate.orEmpty())
                 editEncryptionKey = BarkKeyStore.read(context, channel.id, includePending = true).orEmpty()
+                editBarkEncryptionEnabled = channel.barkEncryptionEnabled
                 showChannelDialog = true
             })
     }
@@ -490,8 +492,8 @@ fun SmsForwarderApp(
     if (showEncryptionNotice && !showPrivacyDialog && prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false)) {
         ModernAlertDialog(
             onDismissRequest = { showEncryptionNotice = false },
-            title = "v3.0 加密设置",
-            content = { Text("Bark 通道已暂停发送。请编辑通道，在 Android 与 iPhone Bark 中设置相同加密密钥，再发送测试消息确认解密。原有规则与地址已保留，未配置前不会发送明文。") },
+            title = "Bark 通道设置",
+            content = { Text("Bark 通道已暂停发送。请编辑通道，在 Android 与 iPhone Bark 中设置相同加密密钥，再发送测试消息确认解密。原有规则与地址已保留。推荐开启加密；也可在通道中了解风险后主动选择不加密。") },
             confirmButton = { TextButton(onClick = { currentTab = 2; settingsSection = SettingsSection.CHANNELS; showEncryptionNotice = false }) { Text("设置通道") } },
             dismissButton = { TextButton(onClick = { showEncryptionNotice = false }) { Text("稍后设置") } }
         )
@@ -654,9 +656,10 @@ ChannelTab(
                                 editChannelType = newChannel.type
                                 editChannelTemplate = TextFieldValue("")
                                 editEncryptionKey = ""
+                                editBarkEncryptionEnabled = true
                                 showChannelDialog = true
                             }
-                            Toast.makeText(context, "通道已添加；Bark 通道需配置加密密钥", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, "通道已添加；请继续完成 Bark 通道设置", Toast.LENGTH_SHORT).show()
                         },
                         onDeleteChannel = { ch ->
                             channels = channels.filterNot { it.id == ch.id }
@@ -669,6 +672,7 @@ ChannelTab(
                         onEditChannel = { ch ->
                             editingChannel = ch
                             editEncryptionKey = BarkKeyStore.read(context, ch.id, includePending = true).orEmpty()
+                            editBarkEncryptionEnabled = ch.barkEncryptionEnabled
                             editChannelName = ch.name
                             editChannelTarget = ch.target
                             editChannelType = ch.type
@@ -895,12 +899,12 @@ ChannelTab(
                     )
                     if (editChannelType == ChannelType.GENERIC_WEBHOOK) {
                         Text(
-                            text = "Bark 地址：https://api.day.app/你的设备Key/。新建后请编辑通道设置加密密钥；服务器仍会中转密文。",
+                            text = "Bark 地址：https://api.day.app/你的设备Key/。新建后请编辑通道，推荐配置端到端加密，也可了解风险后关闭加密。",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
                     if (editChannelType == ChannelType.GENERIC_WEBHOOK) {
-                        com.lanbing.smsforwarder.ui.BarkEncryptionSettings(editEncryptionKey) { editEncryptionKey = it }
+                        com.lanbing.smsforwarder.ui.BarkEncryptionSettings(editEncryptionKey, editBarkEncryptionEnabled, { editBarkEncryptionEnabled = it }) { editEncryptionKey = it }
                         if (editingChannel?.let { BarkKeyStore.isPending(context, it.id) } == true) {
                             Text("这是导入的待确认通道。核对地址与密钥后，可先发送测试消息，再点击“保存并启用”。启用后才会参与已有转发规则。", style = MaterialTheme.typography.bodySmall)
                         }
@@ -923,11 +927,12 @@ ChannelTab(
                                 }
                                 val testType = editChannelType
                                 val testKey = editEncryptionKey
+                                val testEncryption = editBarkEncryptionEnabled
                                 val testName = editChannelName.trim()
                                 testState = TestSendState.Sending
                                 // 后台线程发送
                                 kotlin.concurrent.thread {
-                                    val result = WebhookSender.sendTestMessage(url, testType, testName, testKey)
+                                    val result = WebhookSender.sendTestMessage(url, testType, testName, testKey, encryptBark = testEncryption)
                                     testState = if (result.success) {
                                         TestSendState.Success
                                     } else {
@@ -936,7 +941,7 @@ ChannelTab(
                                 }
                             },
                             enabled = testState != TestSendState.Sending && editChannelTarget.isNotBlank() &&
-                                (editChannelType != ChannelType.GENERIC_WEBHOOK || BarkEncryption.isValidKey(editEncryptionKey)),
+                                (editChannelType != ChannelType.GENERIC_WEBHOOK || !editBarkEncryptionEnabled || BarkEncryption.isValidKey(editEncryptionKey)),
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier.weight(1f)
                         ) {
@@ -1087,19 +1092,23 @@ ChannelTab(
                     onClick = {
                         val ch = editingChannel ?: return@Button
                         if (editChannelType == ChannelType.GENERIC_WEBHOOK) {
-                            if (!BarkEncryption.isValidKey(editEncryptionKey) || !WebhookSender.isSecureBarkUrl(editChannelTarget.trim())) {
-                                Toast.makeText(context, "请填写 32 位 ASCII 密钥和 HTTPS Bark 地址", Toast.LENGTH_LONG).show()
+                            if (!WebhookSender.isSecureBarkUrl(editChannelTarget.trim())) {
+                                Toast.makeText(context, "请填写 HTTPS Bark 地址：服务器/设备Key/", Toast.LENGTH_LONG).show()
+                                return@Button
+                            }
+                            if (editBarkEncryptionEnabled && !BarkEncryption.isValidKey(editEncryptionKey)) {
+                                Toast.makeText(context, "加密模式需要填写 32 位 ASCII 密钥", Toast.LENGTH_LONG).show()
                                 return@Button
                             }
                             try {
-                                BarkKeyStore.save(context, ch.id, editEncryptionKey)
+                                if (editBarkEncryptionEnabled) BarkKeyStore.save(context, ch.id, editEncryptionKey) else BarkKeyStore.activate(context, ch.id)
                             } catch (_: Exception) {
                                 Toast.makeText(context, "系统密钥库保存失败，通道未保存", Toast.LENGTH_LONG).show()
                                 return@Button
                             }
                         } else BarkKeyStore.remove(context, ch.id)
                         val template = editChannelTemplate.text.trim().ifBlank { null }
-                        val updated = Channel(ch.id, editChannelName.trim(), editChannelType, editChannelTarget.trim(), template)
+                        val updated = Channel(ch.id, editChannelName.trim(), editChannelType, editChannelTarget.trim(), template, editBarkEncryptionEnabled)
                         channels = channels.map { if (it.id == ch.id) updated else it }
                         saveChannels(prefs, channels)
                         LogStore.append(context, "编辑通道: ${updated.name}")
@@ -1715,9 +1724,10 @@ ChannelTab(
                     editChannelType = newChannel.type
                     editChannelTemplate = TextFieldValue("")
                     editEncryptionKey = ""
+                                editBarkEncryptionEnabled = true
                     showChannelDialog = true
                 }
-                Toast.makeText(ctx, "配置已创建；Bark 通道请继续设置加密密钥", Toast.LENGTH_LONG).show()
+                Toast.makeText(ctx, "配置已创建；请继续完成 Bark 通道设置", Toast.LENGTH_LONG).show()
             }
         )
     }
@@ -4199,7 +4209,7 @@ fun ChannelTab(
                     )
                     if (newChannelType == ChannelType.GENERIC_WEBHOOK) {
                         Text(
-                            text = "Bark 地址：https://api.day.app/你的设备Key/。新建后请编辑通道设置加密密钥；服务器仍会中转密文。",
+                            text = "Bark 地址：https://api.day.app/你的设备Key/。新建后请编辑通道，推荐配置端到端加密，也可了解风险后关闭加密。",
                             style = MaterialTheme.typography.bodySmall
                         )
                     }
@@ -4293,7 +4303,7 @@ fun ChannelTab(
                             ChannelItem(
                                 name = ch.name,
                                 type = if (ch.type == ChannelType.GENERIC_WEBHOOK) {
-                                    if (BarkKeyStore.read(LocalContext.current, ch.id) == null) "Bark · 待配置密钥，发送已暂停" else "Bark · 端到端加密"
+                                    if (BarkKeyStore.isPending(LocalContext.current, ch.id)) "Bark · 待确认，发送已暂停" else if (!ch.barkEncryptionEnabled) "Bark · 未启用端到端加密" else if (BarkKeyStore.read(LocalContext.current, ch.id) == null) "Bark · 待配置密钥，发送已暂停" else "Bark · 端到端加密"
                                 } else getChannelTypeLabel(ch.type),
                                 target = ch.target,
                                 onEdit = { onEditChannel(ch) },
@@ -4378,6 +4388,9 @@ fun SettingsTab(
         if (displayedSection == SettingsSection.CALLS) {
             item { com.lanbing.smsforwarder.ui.CallReminderCard(channels, permissionUpdateTrigger) }
             item { com.lanbing.smsforwarder.ui.ContactNameCard(permissionUpdateTrigger) }
+        }
+        if (displayedSection == SettingsSection.HOTSPOT) {
+            item { com.lanbing.smsforwarder.ui.HotspotReminderCard(channels) }
         }
         if (displayedSection == SettingsSection.SIGNAL) {
             item { com.lanbing.smsforwarder.ui.SignalReminderCard(channels, permissionUpdateTrigger) }
@@ -5800,7 +5813,7 @@ private fun defaultChannelName(type: ChannelType): String {
         ChannelType.WECHAT -> "企业微信"
         ChannelType.DINGTALK -> "钉钉"
         ChannelType.FEISHU -> "飞书"
-        ChannelType.GENERIC_WEBHOOK -> "Bark（端到端加密）"
+        ChannelType.GENERIC_WEBHOOK -> "Bark"
     }
 }
 
@@ -5810,7 +5823,7 @@ private fun ChannelTypeSelector(
     onTypeSelected: (ChannelType) -> Unit
 ) {
     val types = listOf(
-        Triple(ChannelType.GENERIC_WEBHOOK, "Bark 加密推送", "推荐，需与 iPhone 设置相同密钥"),
+        Triple(ChannelType.GENERIC_WEBHOOK, "Bark 推送", "推荐开启加密；也可确认风险后关闭"),
         Triple(ChannelType.WECHAT, "企业微信", "第三方机器人，不支持端到端加密"),
         Triple(ChannelType.DINGTALK, "钉钉", "第三方机器人，不支持端到端加密"),
         Triple(ChannelType.FEISHU, "飞书", "第三方机器人，不支持端到端加密")

@@ -55,6 +55,7 @@ object ConfigManager {
                     put("name", ch.name)
                     put("type", ch.type.name)
                     put("target", ch.target)
+                    put("barkEncryptionEnabled", ch.barkEncryptionEnabled)
                     if (ch.messageTemplate != null) put("messageTemplate", ch.messageTemplate)
                 })
             }
@@ -290,6 +291,10 @@ object ConfigManager {
 
             val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
             val editor = prefs.edit()
+            // Imported targets must not inherit consent to share this phone's hotspot password.
+            check(prefs.edit().putBoolean(Constants.PREF_HOTSPOT_INCLUDE_PASSWORD, false).commit())
+            // Imported Bark channels retain the secure default; disabling encryption requires
+            // confirmation in the channel editor on this device, even if a backup says false.
 
             if (pushTemplates != null) editor.putString(Constants.PREF_PUSH_TEMPLATES, JSONObject(pushTemplates as Map<*, *>).toString())
             if (appTemplates != null) editor.putString(Constants.PREF_APP_PUSH_TEMPLATES, JSONObject(appTemplates as Map<*, *>).toString())

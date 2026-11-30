@@ -62,9 +62,15 @@ val LocalGlassStyle = staticCompositionLocalOf { GlassStyle() }
 val LocalGlassBackdrop = staticCompositionLocalOf<HazeState?> { null }
 val LocalGlassInsets = staticCompositionLocalOf<PaddingValues> { PaddingValues(0.dp) }
 
+@Composable internal fun compactLandscape(): Boolean {
+    val configuration = androidx.compose.ui.platform.LocalConfiguration.current
+    return configuration.screenWidthDp > configuration.screenHeightDp && configuration.screenHeightDp < 600
+}
+
 @Composable fun glassPagePadding(extra: androidx.compose.ui.unit.Dp = 16.dp): PaddingValues {
     val insets = LocalGlassInsets.current
-    return PaddingValues(top = insets.calculateTopPadding() + extra, bottom = insets.calculateBottomPadding() + extra)
+    val spacing = if (compactLandscape() && extra == 16.dp) 8.dp else extra
+    return PaddingValues(top = insets.calculateTopPadding() + spacing, bottom = insets.calculateBottomPadding() + spacing)
 }
 
 /** Haze's RenderNode backend is available on API32+. Older systems stay opaque. */
@@ -173,12 +179,13 @@ val LocalGlassInsets = staticCompositionLocalOf<PaddingValues> { PaddingValues(0
     onSelected: (Int) -> Unit,
     navigationInsets: WindowInsets = WindowInsets.navigationBars.union(WindowInsets.displayCutout.only(WindowInsetsSides.Horizontal))
 ) {
+    val compact = compactLandscape()
     val labels = listOf("首页", "传输", "设置", "日志")
     val icons = listOf(Icons.Outlined.Home, Icons.Outlined.Share, Icons.Outlined.Settings, Icons.Outlined.History)
     BoxWithConstraints(Modifier.fillMaxWidth().imePadding(), contentAlignment = Alignment.Center) {
         val sidePadding = if (maxWidth < 300.dp) 4.dp else 12.dp
-        Box(Modifier.fillMaxWidth().windowInsetsPadding(navigationInsets).padding(horizontal = sidePadding, vertical = 6.dp), contentAlignment = Alignment.Center) {
-            BoxWithConstraints(Modifier.widthIn(max = 340.dp).fillMaxWidth().liquidChrome().padding(4.dp).testTag("navigation-dock")) {
+        Box(Modifier.fillMaxWidth().windowInsetsPadding(navigationInsets).padding(horizontal = sidePadding, vertical = if (compact) 3.dp else 6.dp), contentAlignment = Alignment.Center) {
+            BoxWithConstraints(Modifier.widthIn(max = if (compact) 440.dp else 340.dp).fillMaxWidth().liquidChrome().padding(4.dp).testTag("navigation-dock")) {
                 val cellWidth = maxWidth / labels.size
                 val sliderPosition by animateFloatAsState(
                     targetValue = selected.toFloat(),
@@ -195,20 +202,22 @@ val LocalGlassInsets = staticCompositionLocalOf<PaddingValues> { PaddingValues(0
                         val active = selected == index
                         val tint by animateColorAsState(if (active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             tween(180), label = "tabTint")
-                        Column(Modifier.weight(1f).clip(GlassShapes.dockSelection)
+                        val tabModifier = Modifier.weight(1f).clip(GlassShapes.dockSelection)
                             .selectable(active, role = Role.Tab, onClick = { onSelected(index) })
-                            .heightIn(min = 58.dp).padding(horizontal = 2.dp, vertical = 7.dp)
-                            .testTag("dock-tab-$index"),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)) {
-                            if (index == 1) LocalSendIcon(tint = tint,
-                                modifier = Modifier.size(30.dp).testTag("dock-icon-$index"))
-                            else Icon(icons[index], contentDescription = null, tint = tint,
-                                modifier = Modifier.size(30.dp).testTag("dock-icon-$index"))
-                            Text(label, color = tint, fontSize = 10.sp, lineHeight = 12.sp, maxLines = 1,
-                                fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                            .heightIn(min = if (compact) 48.dp else 58.dp)
+                            .padding(horizontal = 2.dp, vertical = if (compact) 4.dp else 7.dp).testTag("dock-tab-$index")
+                        val tabContent: @Composable () -> Unit = {
+                            val iconSize = if (compact) 22.dp else 30.dp
+                            if (index == 1) LocalSendIcon(tint = tint, modifier = Modifier.size(iconSize).testTag("dock-icon-$index"))
+                            else Icon(icons[index], contentDescription = null, tint = tint, modifier = Modifier.size(iconSize).testTag("dock-icon-$index"))
+                            Text(label, color = tint, fontSize = if (compact) 12.sp else 10.sp, lineHeight = if (compact) 14.sp else 12.sp,
+                                maxLines = 1, fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                 modifier = Modifier.testTag("dock-label-$index"))
                         }
+                        if (compact) Row(tabModifier, verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally)) { tabContent() }
+                        else Column(tabModifier, horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(1.dp, Alignment.CenterVertically)) { tabContent() }
                     }
                 }
             }
@@ -244,19 +253,20 @@ val LocalGlassInsets = staticCompositionLocalOf<PaddingValues> { PaddingValues(0
     onBack: (() -> Unit)? = null,
     localSend: Boolean = false
 ) {
+    val compact = compactLandscape()
     Box(Modifier.fillMaxWidth()) {
-        Box(Modifier.fillMaxWidth().windowInsetsPadding(statusInsets).padding(horizontal = 16.dp, vertical = 7.dp)) {
-        Row(Modifier.fillMaxWidth().liquidChrome().padding(horizontal = 16.dp, vertical = 10.dp).testTag("app-header"),
+        Box(Modifier.fillMaxWidth().windowInsetsPadding(statusInsets).padding(horizontal = 16.dp, vertical = if (compact) 3.dp else 7.dp)) {
+        Row(Modifier.fillMaxWidth().liquidChrome().padding(horizontal = if (compact) 10.dp else 16.dp, vertical = if (compact) 2.dp else 10.dp).testTag("app-header"),
             verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             if (onBack == null) {
-                if (localSend) LocalSendIdentityIcon(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)).testTag("localsend-header-icon"))
-                else AppIdentityIcon(Modifier.size(36.dp).clip(RoundedCornerShape(11.dp)))
+                if (localSend) LocalSendIdentityIcon(Modifier.size(if (compact) 30.dp else 36.dp).clip(RoundedCornerShape(11.dp)).testTag("localsend-header-icon"))
+                else AppIdentityIcon(Modifier.size(if (compact) 30.dp else 36.dp).clip(RoundedCornerShape(11.dp)))
             }
             else IconButton(onClick = onBack, modifier = Modifier.size(48.dp)) {
                 Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = "返回设置", tint = MaterialTheme.colorScheme.onSurface)
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title ?: if (localSend) "LocalSend文件传输" else "iForwarder", fontSize = 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
+                Text(title ?: if (localSend) "LocalSend文件传输" else "iForwarder", fontSize = if (compact) 16.sp else 18.sp, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     Box(Modifier.size(6.dp).background(if (enabled) Color(0xFF23956F) else MaterialTheme.colorScheme.outline, CircleShape))
                     Text(if (onBack != null) "设置" else if (enabled) "转发服务运行中" else "转发服务已停止", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -111,7 +111,8 @@ object ChannelLoader {
                     name = o.getString("name"),
                     type = type,
                     target = o.getString("target"),
-                    messageTemplate = o.optString("messageTemplate", null)?.takeIf { it.isNotBlank() }
+                    messageTemplate = o.optString("messageTemplate", null)?.takeIf { it.isNotBlank() },
+                    barkEncryptionEnabled = o.opt("barkEncryptionEnabled") != false
                 )
             }
         } catch (t: Throwable) {
@@ -168,6 +169,7 @@ object ChannelLoader {
             o.put("name", it.name)
             o.put("type", it.type.name)
             o.put("target", it.target)
+            o.put("barkEncryptionEnabled", it.barkEncryptionEnabled)
             if (it.messageTemplate != null) o.put("messageTemplate", it.messageTemplate)
             arr.put(o)
         }

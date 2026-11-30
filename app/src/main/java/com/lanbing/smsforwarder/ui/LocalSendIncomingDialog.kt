@@ -23,7 +23,7 @@ import com.lanbing.smsforwarder.localsend.LocalSendState
     var rememberDevice by rememberSaveable(incoming.id) { mutableStateOf(false) }
     val needsDirectory = incoming.message == null && !state.destinationConfigured
     AlertDialog(onDismissRequest = onReject, title = { Text("${incoming.peer.alias} 想分享内容") }, text = {
-        Column(Modifier.heightIn(max = 420.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Column(Modifier.heightIn(max = (androidx.compose.ui.platform.LocalConfiguration.current.screenHeightDp * .50f).coerceIn(80f, 420f).dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text(if (incoming.peer.trusted) "HTTPS · 已确认设备" else "HTTPS · 首次连接，请核对来源", style = MaterialTheme.typography.bodySmall)
             if (!incoming.peer.trusted) Text(incoming.peer.fingerprint.chunked(8).joinToString(" "), style = MaterialTheme.typography.bodySmall)
             if (needsDirectory) {

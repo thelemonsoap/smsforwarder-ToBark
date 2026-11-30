@@ -180,4 +180,44 @@ class LocalSendUiTest {
         rule.onNodeWithText("接收").assertIsEnabled().performClick()
         assertTrue(accepted)
     }
+    @Test @Config(qualifiers = "zh-rCN-w840dp-h360dp-land-xhdpi")
+    fun landscapeKeepsTheHeaderAndModeBannerCompactWhileBothModesRemainUsable() {
+        val manager = manager()
+        content(chrome = 1) {
+            var receiving by remember { mutableStateOf(false) }
+            LocalSendTransferPage(manager, receiving, { receiving = it }, {})
+        }
+        rule.onNodeWithTag("transfer-compact-heading").assertIsDisplayed()
+        rule.onNodeWithText("允许接收").assertDoesNotExist()
+        rule.onNodeWithText("添加内容").assertIsDisplayed()
+        val header = rule.onNodeWithTag("app-header").fetchSemanticsNode().boundsInRoot
+        val banner = rule.onNodeWithTag("file-transfer-mode-banner").fetchSemanticsNode().boundsInRoot
+        val dock = rule.onNodeWithTag("navigation-dock", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+        assertTrue(header.height < 130f); assertTrue(banner.height < 110f); assertTrue(dock.height < 130f)
+        val icons = (0..3).map { rule.onNodeWithTag("dock-icon-$it", useUnmergedTree = true).fetchSemanticsNode().boundsInRoot.size }
+        assertEquals(1, icons.toSet().size)
+        capture("landscape-send")
+        rule.onNodeWithTag("file-transfer-mode-receive").performClick()
+        rule.onNodeWithText("允许接收").assertIsDisplayed()
+        capture("landscape-receive")
+    }
+    @Test fun mediaOpensTheSystemPhotoPickerDirectlyAndAudioHasItsOwnPicker() {
+        var launched: android.content.Intent? = null
+        val context = RuntimeEnvironment.getApplication()
+        val owner = object : androidx.activity.result.ActivityResultRegistryOwner {
+            override val activityResultRegistry = object : androidx.activity.result.ActivityResultRegistry() {
+                override fun <I, O> onLaunch(requestCode: Int, contract: androidx.activity.result.contract.ActivityResultContract<I, O>, input: I,
+                    options: androidx.core.app.ActivityOptionsCompat?) { launched = contract.createIntent(context, input) }
+            }
+        }
+        val manager = manager()
+        content { CompositionLocalProvider(androidx.activity.compose.LocalActivityResultRegistryOwner provides owner) { LocalSendSendPage(manager) } }
+        rule.onNodeWithTag("localsend-content-媒体").performClick()
+        assertEquals(android.provider.MediaStore.ACTION_PICK_IMAGES, launched?.action)
+        assertTrue(launched!!.getIntExtra(android.provider.MediaStore.EXTRA_PICK_IMAGES_MAX, 0) > 1)
+        launched = null
+        rule.onNodeWithTag("localsend-pick-audio").performClick()
+        assertEquals(android.content.Intent.ACTION_OPEN_DOCUMENT, launched?.action)
+        assertEquals("audio/*", launched?.getStringArrayExtra(android.content.Intent.EXTRA_MIME_TYPES)?.single())
+    }
 }

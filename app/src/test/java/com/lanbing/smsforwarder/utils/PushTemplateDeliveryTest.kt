@@ -80,6 +80,19 @@ class PushTemplateDeliveryTest {
         assertFalse(JSONObject(json).getJSONArray("channels").getJSONObject(0).has("encryptionKey"))
         assertNull(BarkKeyStore.read(context, channel.id)) // A corrupt/local plaintext value is not accepted as a key.
     }
+    @Test fun importsKeepBarkEncryptionEnabledAndRequireFreshConsentToShareHotspotPasswords() {
+        HotspotSettings.save(context, "我的热点", "HotspotPrivate472", true)
+        val plain = Channel("plain", "不加密通道", ChannelType.GENERIC_WEBHOOK, "https://example.invalid/device/", barkEncryptionEnabled = false)
+        val json = ConfigManager.generateConfigJson(config().copy(channels = listOf(plain)))
+        assertFalse(json.contains("HotspotPrivate472")); assertFalse(json.contains("我的热点"))
+        assertFalse(JSONObject(json).getJSONArray("channels").getJSONObject(0).getBoolean("barkEncryptionEnabled"))
+        var completed = false
+        ConfigManager.importConfigFromJson(context, json) { completed = true }
+        assertTrue(completed)
+        assertTrue(ChannelLoader.loadChannels(prefs).single().barkEncryptionEnabled)
+        assertFalse(prefs.getBoolean(Constants.PREF_HOTSPOT_INCLUDE_PASSWORD, true))
+        assertEquals("HotspotPrivate472", HotspotSettings.password(prefs))
+    }
     @Test fun mergedApplicationManifestDisablesSystemBackup() {
         assertEquals(0, context.applicationInfo.flags and android.content.pm.ApplicationInfo.FLAG_ALLOW_BACKUP)
     }

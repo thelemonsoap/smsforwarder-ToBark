@@ -263,7 +263,8 @@ class SmsReceiver : BroadcastReceiver() {
                             showSenderPhone = failed.showSenderPhone, highlightVerificationCode = failed.highlightVerificationCode,
                             messageTemplate = failed.messageTemplate, matchedKeyword = failed.matchedKeyword, channelName = failed.channelName,
                             senderContactName = com.lanbing.smsforwarder.utils.ContactNameResolver.resolve(context, failed.sender),
-                            encryptionKey = BarkKeyStore.read(context, currentChannel.id)
+                            encryptionKey = BarkKeyStore.read(context, currentChannel.id),
+                                    encryptBark = BarkKeyStore.shouldEncrypt(context, currentChannel)
                         )
                         if (result.success) {
                             LogStore.append(context, "重试转发成功 -> ${failed.channelName}")
@@ -435,7 +436,8 @@ class SmsReceiver : BroadcastReceiver() {
                                     matchedKeyword = matchedKw,
                                     channelName = ch.name,
                                     senderContactName = senderContactName,
-                                    encryptionKey = BarkKeyStore.read(context, ch.id)
+                                    encryptionKey = BarkKeyStore.read(context, ch.id),
+                                    encryptBark = BarkKeyStore.shouldEncrypt(context, ch)
                                 )
                                 if (result.success) {
                                     LogStore.append(context, "转发成功 — 来自: $sender -> ${ch.name} (规则: ${cfg.keyword})")

@@ -49,6 +49,17 @@ object BarkKeyStore {
     }
 
     fun isPending(context: Context, channelId: String): Boolean = context.getSharedPreferences(activationPrefs, Context.MODE_PRIVATE).getBoolean(channelId, false)
+    fun shouldEncrypt(context: Context, channel: com.lanbing.smsforwarder.Channel): Boolean {
+        if (channel.barkEncryptionEnabled || isPending(context, channel.id)) return true
+        // A queued job must not keep an old plaintext choice after encryption is enabled,
+        // the target changes, or the channel is deleted.
+        val current = ChannelLoader.loadChannels(context.getSharedPreferences(com.lanbing.smsforwarder.Constants.PREFS_NAME, Context.MODE_PRIVATE))
+            .find { it.id == channel.id } ?: return true
+        return current.barkEncryptionEnabled || current.type != channel.type || current.target != channel.target
+    }
+    @Synchronized fun activate(context: Context, channelId: String) {
+        check(context.getSharedPreferences(activationPrefs, Context.MODE_PRIVATE).edit().remove(channelId).commit())
+    }
     @Synchronized fun markPending(context: Context, channelId: String) {
         check(context.getSharedPreferences(activationPrefs, Context.MODE_PRIVATE).edit().putBoolean(channelId, true).commit())
     }
@@ -77,6 +88,11 @@ object BarkKeyStore {
     }
 
     internal fun protectWidgetMessage(text: String): String = "widget-v1:" + seal(text, "local:widget-last-sent-v1")
+    internal fun protectHotspotPassword(text: String): String = "hotspot-v1:" + seal(text, "local:hotspot-password-v1")
+    internal fun readHotspotPassword(value: String): String {
+        require(value.startsWith("hotspot-v1:")) { "Unprotected hotspot password" }
+        return open(value.removePrefix("hotspot-v1:"), "local:hotspot-password-v1")
+    }
     internal fun readWidgetMessage(value: String): String {
         require(value.startsWith("widget-v1:")) { "Unprotected widget snapshot" }
         return open(value.removePrefix("widget-v1:"), "local:widget-last-sent-v1")

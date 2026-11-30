@@ -120,6 +120,7 @@ class SmsForegroundService : Service() {
                 updateBatteryMonitorRegistration()
                 callMonitor.updateRegistration()
                 signalMonitor.updateRegistration()
+                hotspotMonitor.updateRegistration()
                 updateNotification()
             } catch (t: Throwable) {
                 Log.w(TAG, "更新通知失败", t)
@@ -151,6 +152,7 @@ class SmsForegroundService : Service() {
     private lateinit var batteryMonitor: BatteryMonitor
     private lateinit var callMonitor: CallMonitor
     private lateinit var signalMonitor: SignalMonitor
+    private lateinit var hotspotMonitor: com.lanbing.smsforwarder.utils.HotspotMonitor
 
     override fun onCreate() {
         super.onCreate()
@@ -159,6 +161,7 @@ class SmsForegroundService : Service() {
         batteryMonitor = BatteryMonitor(this)
         callMonitor = CallMonitor(this)
         signalMonitor = SignalMonitor(this)
+        hotspotMonitor = com.lanbing.smsforwarder.utils.HotspotMonitor(this)
 
         createChannel()
         try {
@@ -303,6 +306,7 @@ class SmsForegroundService : Service() {
         updateBatteryMonitorRegistration()
         callMonitor.updateRegistration(diagnose = intent?.action == ACTION_CHECK_CALLS)
         signalMonitor.updateRegistration(diagnose = intent?.action == ACTION_CHECK_SIGNAL)
+        hotspotMonitor.updateRegistration()
 
         com.lanbing.smsforwarder.utils.NotificationSettings.requestConnection(this)
 
@@ -408,6 +412,7 @@ class SmsForegroundService : Service() {
         try { unregisterReceiver(updateReceiver) } catch (e: Exception) { /* ignore */ }
         // 注销电量监控器
         try { batteryMonitor.unregister() } catch (e: Exception) { /* ignore */ }
+        try { hotspotMonitor.close() } catch (_: Exception) {}
         try { signalMonitor.close() } catch (e: Exception) { /* ignore */ }
         try { callMonitor.close() } catch (e: Exception) { /* ignore */ }
         try {
