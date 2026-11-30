@@ -44,6 +44,7 @@ class LocalSendManager internal constructor(
     private var multicast: MulticastSocket? = null
     private var multicastLock: WifiManager.MulticastLock? = null
     private var discoveryJob: Job? = null
+    private val refreshing = java.util.concurrent.atomic.AtomicBoolean(false)
     private val probing = java.util.Collections.newSetFromMap(ConcurrentHashMap<String, Boolean>())
     private val outgoingCalls = java.util.Collections.newSetFromMap(ConcurrentHashMap<Call, Boolean>())
     private var outgoingJob: Job? = null
@@ -176,6 +177,8 @@ class LocalSendManager internal constructor(
         }
     }
     fun refresh() {
+        if (!refreshing.compareAndSet(false, true)) return
+        patch { it.copy(error = null) }
         scope.launch {
             try {
                 startBlocking()
@@ -189,6 +192,7 @@ class LocalSendManager internal constructor(
                 announce()
             } catch (e: LocalSendTls.IdentityUnavailable) { error(e.message) }
             catch (_: Exception) { error("无法刷新附近设备，请检查网络连接") }
+            finally { refreshing.set(false) }
         }
     }
     private fun announce() {

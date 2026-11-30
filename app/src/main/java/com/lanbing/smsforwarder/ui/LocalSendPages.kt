@@ -99,7 +99,13 @@ private fun mediaIcon(mime: String): ImageVector = when {
     }
 }
 @Composable private fun ShareError(state: LocalSendState, manager: LocalSendManager) {
-    state.error?.let { message -> ShareCard { Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium); TextButton(onClick = manager::clearError) { Text("知道了") } } }
+    state.error?.let { message -> ShareCard {
+        Text(message, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (!state.running) TextButton(onClick = manager::refresh, modifier = Modifier.testTag("localsend-retry-connection")) { Text("重试连接") }
+            TextButton(onClick = manager::clearError) { Text("知道了") }
+        }
+    } }
 }
 @Composable fun LocalSendTransferPage(
     manager: LocalSendManager, receiving: Boolean,

@@ -1,4 +1,4 @@
-> v3.1.2：修复 Android 加密连接授权及自签证书读取问题，补充启动自检、扫码连接与接收二维码。保留“传输”入口、顶部收发切换、绿色圆角 LocalSend 图标和短信转发状态。升级后局域网设备证书会更新，需重新核对；Bark 密钥和原有配置继续沿用。
+> v3.1.3：修复 Android 原生 TLS 握手失败，补齐系统要求的 RSA 操作授权。传输失败可在本页“重试连接”，无需关闭 App；重试保留短信转发配置和待发送内容。已加入 Android 系统环境回归检查。
 
 > v3.0.1 安全升级（内部版本 28）：Bark 通道改为 AES-256-GCM 端到端加密，缺少密钥时停止发送。升级前请阅读 [配置与升级说明](V3_UPGRADE_GUIDE.txt)。Android 与 iPhone Bark 必须配置同一密钥；系统备份已禁用。企业机器人通道不具备此加密。
 
@@ -6,15 +6,15 @@
 
 基于 [SmsForwarder.cn / smsforwarder](https://github.com/Lucian-Wang/smsforwarder) 修改的非官方 Android 开源增强分支，修改基础为 v2.9.8，由 [thelemonsoap](https://github.com/thelemonsoap) 维护。原项目曾使用 `huahaotech/smsforwarder.cn` 地址，GitHub 当前 Fork 关联以上方上游仓库为准。
 
-**当前版本：3.1.2-bark.31，内部版本号 versionCode：31，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通；Android 17 硬件密钥库与 iPhone 联调仍需安装后确认。**
+**当前版本：3.1.3-bark.32，内部版本号 versionCode：32，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通，并在 Android 16 系统虚拟设备验证原生 TLS 和页内重试；你的 Android 17 手机及 iPhone 仍需安装后实测。**
 
-[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.1.2-bark.31.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
+[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.1.3-bark.32.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
 
 ## 页面介绍
 
 以下为本版原生 Compose 页面在本机测试中的渲染，使用示例数据，不代表真机实拍。
 
-<img src="docs/images/v3.1.2-send.png" width="270" alt="LocalSend 发送：四类内容、扫码连接与手动连接"> <img src="docs/images/v3.1.2-receive.png" width="270" alt="LocalSend 接收：接收开关、二维码与保存位置"> <img src="docs/images/v3.1.2-receive-qr.png" width="270" alt="接收二维码：本机地址、证书指纹与适用范围">
+<img src="docs/images/v3.1.3-send.png" width="270" alt="LocalSend 发送：四类内容、扫码连接与手动连接"> <img src="docs/images/v3.1.3-receive.png" width="270" alt="LocalSend 接收：接收开关、二维码与保存位置"> <img src="docs/images/v3.1.3-receive-qr.png" width="270" alt="接收二维码：本机地址、证书指纹与适用范围">
 
 <img src="docs/images/v3.1.0-bark-import.png" width="270" alt="Bark 配置导入：必填名称与 Key 用途确认">
 
@@ -49,11 +49,11 @@
 使用 JDK 17、仓库自带的 Gradle Wrapper 8.4，以及 Android SDK 34。版本集中在根目录 `gradle.properties`：
 
 ```properties
-barkVersionName=3.1.2
-barkVersionCode=31
+barkVersionName=3.1.3
+barkVersionCode=32
 ```
 
-以上配置生成 3.1.2-bark.31。后续版本的内部编号必须大于 31；这个编号同时用于 Bark 后缀和 Android 内部版本号。
+以上配置生成 3.1.3-bark.32。后续版本的内部编号必须大于 32；这个编号同时用于 Bark 后缀和 Android 内部版本号。
 
 本机恢复自己保存的原签名备份后运行：
 

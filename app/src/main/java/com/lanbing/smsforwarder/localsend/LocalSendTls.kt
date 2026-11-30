@@ -28,15 +28,20 @@ object LocalSendTls {
             private set
         internal fun useProtocols(verified: List<String>) { protocols = verified }
     }
-    class IdentityUnavailable : IOException("本机加密连接自检未通过，局域网分享未启动。请重启应用后重试。")
-    // v1 omitted DIGEST_NONE, which Android's TLS stack needs when it hashes before signing.
-    // Create a new local-transfer identity; never rotate Bark's separate AES wrapping key.
-    private const val ALIAS = "smsforwarder.localsend.tls.v2"
+    internal data class CheckFailure(val protocol: String, val stage: String, val error: Throwable)
+    class IdentityUnavailable internal constructor(internal val failures: List<CheckFailure> = emptyList()) : IOException(
+        "本机加密连接未就绪（${failures.joinToString("/") { it.protocol.removePrefix("TLSv").replace(".", "") + ":" + it.stage }.ifEmpty { "TLS" }}），可在本页重试，无需关闭应用。",
+        failures.firstOrNull()?.error)
+    // Android Conscrypt delegates RSA TLS signatures through RSA/ECB/NoPadding, even with
+    // ECDHE/TLS 1.3. v2 authorized raw digests but not this private-key operation. Keep the
+    // key non-exportable and signing-only; only rotate the independent transfer identity.
+    private const val ALIAS = "smsforwarder.localsend.tls.v3"
 
     internal fun identitySpec(): KeyGenParameterSpec = KeyGenParameterSpec.Builder(ALIAS, KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY)
         .setKeySize(2048)
         .setDigests(KeyProperties.DIGEST_NONE, KeyProperties.DIGEST_SHA256, KeyProperties.DIGEST_SHA384, KeyProperties.DIGEST_SHA512)
         .setSignaturePaddings(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1, KeyProperties.SIGNATURE_PADDING_RSA_PSS)
+        .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
         .setUserAuthenticationRequired(false)
         .setCertificateSubject(X500Principal("CN=SMSForwarder LocalSend"))
         .setCertificateSerialNumber(BigInteger(120, SecureRandom()).add(BigInteger.ONE))
@@ -60,10 +65,14 @@ object LocalSendTls {
      * No LAN address, user content or persistent identity is exposed by this loopback check.
      */
     internal fun verifyIdentity(identity: Identity) {
+        val failures = mutableListOf<CheckFailure>()
         val verified = identity.protocols.filter { protocol ->
+            var stage = "INIT"
+            val serverError = java.util.concurrent.atomic.AtomicReference<Throwable>()
             runCatching {
                 val context = serverContext(identity)
                 (context.serverSocketFactory.createServerSocket() as SSLServerSocket).use { listener ->
+                    stage = "BIND"
                     listener.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0))
                     listener.soTimeout = 4_000
                     listener.enabledProtocols = arrayOf(protocol)
@@ -79,25 +88,29 @@ object LocalSendTls {
                                 check(peer.inputStream.read() == 0x53)
                                 peer.outputStream.write(0x4c); peer.outputStream.flush()
                             }
-                        } catch (_: Exception) { /* The client below must also complete. */ }
+                        } catch (e: Exception) { serverError.set(e) }
                     }, "localsend-tls-check").apply { isDaemon = true; start() }
                     (context.socketFactory.createSocket() as SSLSocket).use { client ->
                         client.enabledProtocols = arrayOf(protocol)
                         client.enabledCipherSuites = signingCipherSuites(client.enabledCipherSuites)
                         client.soTimeout = 4_000
+                        stage = "CONNECT"
                         client.connect(InetSocketAddress("127.0.0.1", listener.localPort), 4_000)
+                        stage = "HANDSHAKE"
                         client.startHandshake()
+                        stage = "IDENTITY"
                         val certificate = client.session.peerCertificates.first() as X509Certificate
                         check(LocalSendProtocol.digest(certificate.encoded) == identity.fingerprint)
                         client.outputStream.write(0x53); client.outputStream.flush()
+                        stage = "EXCHANGE"
                         // The reply proves server-side authentication completed. Do not wait
                         // for server.close() here: TLS 1.3 close-notify needs this client to close.
                         check(client.inputStream.read() == 0x4c)
                     }
                 }
-            }.isSuccess
+            }.onFailure { error -> failures += CheckFailure(protocol, stage, serverError.get() ?: error) }.isSuccess
         }
-        if (verified.isEmpty()) throw IdentityUnavailable()
+        if (verified.isEmpty()) throw IdentityUnavailable(failures)
         identity.useProtocols(verified)
     }
 

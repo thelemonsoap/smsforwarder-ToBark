@@ -60,13 +60,14 @@ class LocalSendConnectCodeTest {
 
     @Test fun androidIdentityAuthorizesTlsRawSignaturesAndRotatesOnlyLocalTransferIdentity() {
         val spec = LocalSendTls.identitySpec()
-        assertEquals("smsforwarder.localsend.tls.v2", spec.keystoreAlias)
+        assertEquals("smsforwarder.localsend.tls.v3", spec.keystoreAlias)
         assertEquals(2048, spec.keySize)
         assertEquals(KeyProperties.PURPOSE_SIGN or KeyProperties.PURPOSE_VERIFY, spec.purposes)
         assertTrue(spec.digests.contains(KeyProperties.DIGEST_NONE))
         assertTrue(spec.digests.contains(KeyProperties.DIGEST_SHA256))
         assertTrue(spec.signaturePaddings.contains(KeyProperties.SIGNATURE_PADDING_RSA_PKCS1))
         assertTrue(spec.signaturePaddings.contains(KeyProperties.SIGNATURE_PADDING_RSA_PSS))
+        assertTrue(spec.encryptionPaddings.contains(KeyProperties.ENCRYPTION_PADDING_NONE))
         assertFalse(spec.isUserAuthenticationRequired)
     }
 }
