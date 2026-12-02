@@ -41,7 +41,7 @@ fun ServiceWidgetCard() {
                 val requested = if (supported) try {
                     manager.requestPinAppWidget(ComponentName(context, ServiceStatusWidget::class.java), null, null)
                 } catch (_: Exception) { false } else false
-                if (!requested) Toast.makeText(context, "请长按桌面空白处 → 小组件 → 短信转发助手 → 转发服务状态", Toast.LENGTH_LONG).show()
+                if (!requested) Toast.makeText(context, "请长按桌面空白处 → 小组件 → iForwarder → 转发服务状态", Toast.LENGTH_LONG).show()
             }) { Text("添加到桌面") }
         }
     }

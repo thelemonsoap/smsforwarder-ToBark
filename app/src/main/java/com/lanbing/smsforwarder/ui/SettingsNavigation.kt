@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.outlined.Message
+import androidx.compose.material.icons.automirrored.outlined.Label
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.Composable
@@ -18,10 +19,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 
 enum class SettingsSection(val title: String, val subtitle: String, val icon: ImageVector) {
+    KEYWORDS("关键词规则", "规则匹配、过滤与目标通道", Icons.AutoMirrored.Outlined.Label),
+    CHANNELS("推送通道", "Bark 地址、加密密钥与其他通道", Icons.Outlined.Cloud),
+    LOCALSEND("局域网分享", "设备名称、PIN 与接收偏好", Icons.Outlined.Share),
     SMS("短信与过滤", "消息模板、发送者和内容名单", Icons.AutoMirrored.Outlined.Message),
     CALLS("来电与通讯录", "来电提醒、联系人姓名", Icons.Outlined.Phone),
     APPS("应用通知", "应用选择与去重", Icons.Outlined.Notifications),
     BATTERY("电量提醒", "连续电量、阈值与充电", Icons.Outlined.BatteryChargingFull),
+    HOTSPOT("Wi-Fi 热点提醒", "开启提醒、热点名称与可选密码", Icons.Outlined.WifiTethering),
     SIGNAL("信号提醒", "LTE / 5G、Wi-Fi 与波动过滤", Icons.Outlined.NetworkCell),
     APPEARANCE("外观与小组件", "沉浸模式、主题与桌面显示", Icons.Outlined.Palette),
     PERMISSIONS("SIM卡与权限", "号码信息、授权与后台运行", Icons.Outlined.Security),
@@ -40,7 +45,9 @@ fun SettingsHub(state: LazyListState, onOpen: (SettingsSection) -> Unit) {
     ) {
         item(key = "heading") { LiquidPageHeading("设置", "选择一项进行设置") }
         listOf(
-            listOf(SettingsSection.SMS, SettingsSection.TEMPLATES, SettingsSection.CALLS, SettingsSection.APPS, SettingsSection.BATTERY, SettingsSection.SIGNAL),
+            listOf(SettingsSection.KEYWORDS, SettingsSection.CHANNELS),
+            listOf(SettingsSection.SMS, SettingsSection.TEMPLATES, SettingsSection.CALLS, SettingsSection.APPS, SettingsSection.BATTERY, SettingsSection.SIGNAL, SettingsSection.HOTSPOT),
+            listOf(SettingsSection.LOCALSEND),
             listOf(SettingsSection.APPEARANCE, SettingsSection.PERMISSIONS),
             listOf(SettingsSection.TOOLS, SettingsSection.PRIVACY)
         ).forEachIndexed { index, sections ->

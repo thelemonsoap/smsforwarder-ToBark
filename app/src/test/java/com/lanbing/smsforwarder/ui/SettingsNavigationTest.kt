@@ -42,7 +42,7 @@ class SettingsNavigationTest {
             SideEffect { root = view.rootView; activity = context as ComponentActivity }
             LiquidGlassTheme(dark = true) { SmsForwarderApp(0, 0, {}, {}, {}, {}) }
         }
-        rule.onNodeWithTag("dock-tab-3", useUnmergedTree = true).performClick()
+        rule.onNodeWithTag("dock-tab-2", useUnmergedTree = true).performClick()
         rule.mainClock.advanceTimeBy(800)
     }
     private fun open(section: SettingsSection) {
@@ -93,7 +93,7 @@ class SettingsNavigationTest {
         rule.onNodeWithTag("dock-tab-0", useUnmergedTree = true).performClick()
         rule.mainClock.advanceTimeBy(800)
         rule.onNodeWithContentDescription("返回设置").assertDoesNotExist()
-        rule.onNodeWithTag("dock-tab-3", useUnmergedTree = true).performClick()
+        rule.onNodeWithTag("dock-tab-2", useUnmergedTree = true).performClick()
         rule.mainClock.advanceTimeBy(800)
         rule.onNodeWithTag("settings-hub").assertExists()
     }

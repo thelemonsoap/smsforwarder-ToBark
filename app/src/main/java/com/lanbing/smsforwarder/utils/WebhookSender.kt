@@ -79,7 +79,8 @@ object WebhookSender {
         matchedKeyword: String? = null,
         channelName: String? = null,
         senderContactName: String? = null,
-        encryptionKey: String? = null
+        encryptionKey: String? = null,
+        encryptBark: Boolean = true
     ): ForwardResult {
         val params = MessageTemplateRenderer.TemplateParams(
             sender = sender,
@@ -98,16 +99,16 @@ object WebhookSender {
             ChannelType.GENERIC_WEBHOOK -> buildGenericSmsMessage(params, showSenderPhone, highlightVerificationCode, messageTemplate)
         }
 
-        return sendJsonRequest(webhookUrl, json, type, encryptionKey, ForwardedMessageKind.SMS)
+        return sendJsonRequest(webhookUrl, json, type, encryptionKey, ForwardedMessageKind.SMS, encryptBark = encryptBark)
     }
 
     /**
      * 发送测试消息到指定 Webhook（用于验证通道配置是否正确）
      */
-    fun sendTestMessage(webhookUrl: String, type: ChannelType, channelName: String? = null, encryptionKey: String? = null): ForwardResult {
+    fun sendTestMessage(webhookUrl: String, type: ChannelType, channelName: String? = null, encryptionKey: String? = null, encryptBark: Boolean = true): ForwardResult {
         val params = MessageTemplateRenderer.TemplateParams(
             sender = "10086",
-            content = "【短信转发助手】这是一条测试消息，用于验证通道配置是否正常。\n如果您收到此消息，说明配置成功！",
+            content = "【iForwarder】这是一条测试消息，用于验证通道配置是否正常。\n如果您收到此消息，说明配置成功！",
             receiverPhone = null,
             verificationCode = "123456",
             matchedKeyword = "测试",
@@ -121,14 +122,15 @@ object WebhookSender {
             ChannelType.GENERIC_WEBHOOK -> buildGenericSmsMessage(params, showSenderPhone = true, highlightVerificationCode = true, template = null)
         }
 
-        return sendJsonRequest(webhookUrl, json, type, encryptionKey, ForwardedMessageKind.TEST)
+        return sendJsonRequest(webhookUrl, json, type, encryptionKey, ForwardedMessageKind.TEST, encryptBark = encryptBark)
     }
 
     /**
      * 发送简单文本消息到指定 Webhook（用于电量提醒、充电提醒等）
      */
     fun sendTextMessage(webhookUrl: String, message: String, type: ChannelType, encryptionKey: String? = null,
-                        messageKind: ForwardedMessageKind = ForwardedMessageKind.OTHER): ForwardResult {
+                        messageKind: ForwardedMessageKind = ForwardedMessageKind.OTHER,
+                        localDisplayMessage: String? = null, encryptBark: Boolean = true): ForwardResult {
         val json = when (type) {
             ChannelType.WECHAT -> buildWechatTextMessage(message)
             ChannelType.DINGTALK -> buildDingtalkTextMessage(message)
@@ -136,7 +138,7 @@ object WebhookSender {
             ChannelType.GENERIC_WEBHOOK -> buildGenericTextMessage(message)
         }
 
-        return sendJsonRequest(webhookUrl, json, type, encryptionKey, messageKind)
+        return sendJsonRequest(webhookUrl, json, type, encryptionKey, messageKind, localDisplayMessage, encryptBark)
     }
 
     /**
@@ -148,15 +150,16 @@ object WebhookSender {
             url.query == null && url.fragment == null && url.pathSegments.filter { it.isNotEmpty() }.size == 1
     }
 
-    private fun sendJsonRequest(webhookUrl: String, json: JSONObject, type: ChannelType, encryptionKey: String?, messageKind: ForwardedMessageKind): ForwardResult {
+    private fun sendJsonRequest(webhookUrl: String, json: JSONObject, type: ChannelType, encryptionKey: String?, messageKind: ForwardedMessageKind, localDisplayMessage: String? = null, encryptBark: Boolean = true): ForwardResult {
         if (type != ChannelType.GENERIC_WEBHOOK && webhookUrl.toHttpUrlOrNull()?.host == "api.day.app") {
-            return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "Bark 地址必须选择 Bark 加密通道，已阻止明文发送")
+            return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "Bark 地址必须选择 Bark 通道")
         }
         val visible = visibleMessage(json)
         if (visible.isBlank()) return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "模板结果为空，已停止发送；不会回退到短信全文")
         val payload = if (type == ChannelType.GENERIC_WEBHOOK) {
             if (!isSecureBarkUrl(webhookUrl)) return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE,
-                "加密 Bark 通道需要 https://服务器/设备Key/，不能包含额外路径或查询参数")
+                "Bark 通道需要 https://服务器/设备Key/，不能包含额外路径或查询参数")
+            if (!encryptBark) JSONObject().put("body", visible) else {
             if (!BarkEncryption.isValidKey(encryptionKey)) return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE,
                 "请编辑通道，配置与 iPhone Bark 一致的 32 位加密密钥；已阻止明文发送")
             try {
@@ -165,10 +168,11 @@ object WebhookSender {
             } catch (_: Exception) {
                 return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "消息加密失败，已停止发送")
             }
+            }
         } else json
         // APNs has a 4 KB payload limit; leave space for the server's APS envelope.
         if (type == ChannelType.GENERIC_WEBHOOK && payload.toString().toByteArray(Charsets.UTF_8).size > 3000) {
-            return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "加密消息过长，请缩短模板或正文后重试")
+            return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "推送消息过长，请缩短模板或正文后重试")
         }
         val req = try {
             Request.Builder().url(webhookUrl).post(payload.toString().toRequestBody(JSON)).build()
@@ -184,7 +188,7 @@ object WebhookSender {
                             catch (_: Exception) { false }
                         if (!accepted) return ForwardResult.failure(ForwardErrorType.NON_RETRYABLE, "Bark 未确认接收，请检查设备 Key 和服务器")
                     }
-                    try { onMessageSent?.invoke(visible, messageKind) } catch (_: Exception) { /* Keep delivery successful. */ }
+                    try { onMessageSent?.invoke(localDisplayMessage ?: visible, messageKind) } catch (_: Exception) { /* Keep delivery successful. */ }
                     ForwardResult.success()
                 } else {
                     // Do not log a server response that could echo content, URL, or keys.

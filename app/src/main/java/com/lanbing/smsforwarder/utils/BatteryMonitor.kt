@@ -289,7 +289,7 @@ class BatteryMonitor(private val context: Context) {
 
                 targetChannels.forEach { channel ->
                     try {
-                        val result = WebhookSender.sendTextMessage(channel.target, message.render(prefs, channel.name), channel.type, BarkKeyStore.read(context, channel.id), messageKind = message.kind.forwardedMessageKind)
+                        val result = WebhookSender.sendTextMessage(channel.target, message.render(prefs, channel.name), channel.type, BarkKeyStore.read(context, channel.id), messageKind = message.kind.forwardedMessageKind, encryptBark = BarkKeyStore.shouldEncrypt(context, channel))
                         if (result.success) {
                             LogStore.append(context, "电量提醒发送成功 -> ${channel.name}")
                         } else {

@@ -16,6 +16,7 @@ android {
         applicationId = "com.lanbing.smsforwarder"
         minSdk = 23
         targetSdk = 34
+        multiDexEnabled = true
 
         // 1) 优先读取 Gradle property，再读取环境变量；没有时回退到默认值
         val versionNameFromProp = (project.findProperty("VERSION_NAME") ?: System.getenv("VERSION_NAME"))?.toString()
@@ -25,7 +26,7 @@ android {
         versionCode = (versionCodeFromProp?.toIntOrNull() ?: barkVersionCode)
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
-        manifestPlaceholders["appLabel"] = "短信转发助手"
+        manifestPlaceholders["appLabel"] = "iForwarder"
     }
 
     // ---------- 新增：从环境变量或 gradle properties 加载签名信息 ----------
@@ -78,7 +79,7 @@ android {
         debug {
             applicationIdSuffix = ".bark.preview"
             versionNameSuffix = "-preview"
-            manifestPlaceholders["appLabel"] = "短信转发助手 v3 测试版"
+            manifestPlaceholders["appLabel"] = "iForwarder 测试版"
             isMinifyEnabled = false
             isShrinkResources = false
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -98,13 +99,14 @@ android {
             initWith(getByName("release"))
             applicationIdSuffix = ".bark"
             versionNameSuffix = "-bark.$barkVersionCode"
-            manifestPlaceholders["appLabel"] = "短信转发助手 Bark"
+            manifestPlaceholders["appLabel"] = "iForwarder"
             if (!providers.gradleProperty("unsignedBark").isPresent) signingConfig = signingConfigs.getByName("bark")
             else signingConfig = null
             matchingFallbacks += listOf("release")
         }
     }
     compileOptions {
+        isCoreLibraryDesugaringEnabled = true
         sourceCompatibility = JavaVersion.VERSION_1_8
         targetCompatibility = JavaVersion.VERSION_1_8
     }
@@ -119,6 +121,8 @@ android {
         buildConfig = true
     }
     testOptions { unitTests.isIncludeAndroidResources = true }
+    // Robolectric's ParcelFileDescriptor needs this JDK 17 reflection boundary for real SAF I/O.
+    testOptions.unitTests.all { it.jvmArgs("--add-opens=java.base/java.io=ALL-UNNAMED") }
 
     // 与下面的 Compose 版本保持一致
     composeOptions {
@@ -207,6 +211,10 @@ dependencies {
 
     // Networking
     implementation("com.squareup.okhttp3:okhttp:$okhttpVersion")
+    // Offline QR scanning/generation. Desugaring retains Android 6 support with current ZXing core.
+    implementation("com.journeyapps:zxing-android-embedded:4.3.0")
+    implementation("com.google.zxing:core:3.5.3")
+    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")
     // Lightweight GCM supports Bark's UTF-8 IV on Android without global provider changes.
     implementation("org.bouncycastle:bcprov-jdk15to18:1.87")
 
@@ -217,6 +225,8 @@ dependencies {
     testImplementation("org.json:json:20240303")
     testImplementation("com.squareup.okhttp3:mockwebserver:$okhttpVersion")
     testImplementation("com.squareup.okhttp3:okhttp-tls:$okhttpVersion")
+    androidTestImplementation("androidx.test:runner:1.5.2")
+    androidTestImplementation("androidx.test.ext:junit:1.1.5")
 
 
 }

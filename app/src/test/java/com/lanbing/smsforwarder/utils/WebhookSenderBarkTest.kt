@@ -72,6 +72,7 @@ class WebhookSenderBarkTest {
                 PushTemplateKind.APP_NOTIFICATION -> ForwardedMessageKind.APP_NOTIFICATION
                 PushTemplateKind.CHARGING_START, PushTemplateKind.CHARGING_STOP -> ForwardedMessageKind.CHARGING
                 PushTemplateKind.SIGNAL_LTE, PushTemplateKind.SIGNAL_5G -> ForwardedMessageKind.SIGNAL
+                PushTemplateKind.HOTSPOT_ENABLED -> ForwardedMessageKind.HOTSPOT
                 else -> ForwardedMessageKind.BATTERY
             }
             assertEquals(expected, kind.forwardedMessageKind)

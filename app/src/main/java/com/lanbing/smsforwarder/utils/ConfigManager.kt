@@ -55,6 +55,7 @@ object ConfigManager {
                     put("name", ch.name)
                     put("type", ch.type.name)
                     put("target", ch.target)
+                    put("barkEncryptionEnabled", ch.barkEncryptionEnabled)
                     if (ch.messageTemplate != null) put("messageTemplate", ch.messageTemplate)
                 })
             }
@@ -151,8 +152,8 @@ object ConfigManager {
             val shareIntent = Intent(Intent.ACTION_SEND).apply {
                 type = "application/json"
                 putExtra(Intent.EXTRA_STREAM, fileUri)
-                putExtra(Intent.EXTRA_SUBJECT, "短信转发助手配置")
-                putExtra(Intent.EXTRA_TEXT, "这是我的短信转发助手配置文件")
+                putExtra(Intent.EXTRA_SUBJECT, "iForwarder 配置")
+                putExtra(Intent.EXTRA_TEXT, "这是我的 iForwarder 配置文件")
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
 
@@ -290,6 +291,10 @@ object ConfigManager {
 
             val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
             val editor = prefs.edit()
+            // Imported targets must not inherit consent to share this phone's hotspot password.
+            check(prefs.edit().putBoolean(Constants.PREF_HOTSPOT_INCLUDE_PASSWORD, false).commit())
+            // Imported Bark channels retain the secure default; disabling encryption requires
+            // confirmation in the channel editor on this device, even if a backup says false.
 
             if (pushTemplates != null) editor.putString(Constants.PREF_PUSH_TEMPLATES, JSONObject(pushTemplates as Map<*, *>).toString())
             if (appTemplates != null) editor.putString(Constants.PREF_APP_PUSH_TEMPLATES, JSONObject(appTemplates as Map<*, *>).toString())

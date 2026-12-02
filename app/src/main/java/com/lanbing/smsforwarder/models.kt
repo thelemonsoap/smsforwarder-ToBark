@@ -23,6 +23,7 @@ enum class ForwardedMessageKind(val sentSummary: String) {
     BATTERY("电量提醒已发送"),
     CHARGING("充电提醒已发送"),
     SIGNAL("信号提醒已发送"),
+    HOTSPOT("热点提醒已发送"),
     TEST("测试消息已发送"),
     OTHER("消息已发送")
 }
@@ -71,7 +72,8 @@ data class Channel(
     val name: String,
     val type: ChannelType,
     val target: String,           // webhook URL
-    val messageTemplate: String? = null  // 自定义消息模板，null 表示使用默认模板
+    val messageTemplate: String? = null, // 自定义消息模板，null 表示使用默认模板
+    val barkEncryptionEnabled: Boolean = true
 )
 
 data class KeywordConfig(

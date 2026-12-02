@@ -147,7 +147,7 @@ class AppNotificationListenerService : NotificationListenerService() {
         targetChannels().forEach { channel ->
             if (closed || !NotificationSettings.forwardingEnabled(prefs)) return
             try {
-                val result = WebhookSender.sendTextMessage(channel.target, message.render(prefs, channel.name), channel.type, BarkKeyStore.read(this, channel.id), messageKind = message.kind.forwardedMessageKind)
+                val result = WebhookSender.sendTextMessage(channel.target, message.render(prefs, channel.name), channel.type, BarkKeyStore.read(this, channel.id), messageKind = message.kind.forwardedMessageKind, encryptBark = BarkKeyStore.shouldEncrypt(this, channel))
                 // Do not copy a server response that might echo notification text into local logs.
                 val status = if (result.success) "成功" else "失败：${result.errorMessage.substringBefore(':').take(80)}"
                 LogStore.append(this, "应用通知 ${notification.appName} → ${channel.name}：$status")

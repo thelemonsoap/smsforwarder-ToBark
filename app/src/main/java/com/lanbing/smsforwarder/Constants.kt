@@ -14,6 +14,14 @@ package com.lanbing.smsforwarder
  * 应用常量
  */
 object Constants {
+    // Hotspot profile is local to this phone; passwords are encrypted before persistence.
+    const val PREF_HOTSPOT_ENABLED = "hotspot_reminder_enabled"
+    const val PREF_HOTSPOT_NAME = "hotspot_reminder_name"
+    const val PREF_HOTSPOT_PASSWORD = "hotspot_reminder_password_encrypted"
+    const val PREF_HOTSPOT_INCLUDE_PASSWORD = "hotspot_reminder_include_password"
+    const val PREF_HOTSPOT_CHANNEL_ID = "hotspot_reminder_channel_id"
+    const val PREF_HOTSPOT_STATUS = "hotspot_reminder_status"
+    const val PREF_HOTSPOT_SETUP_OFFERED = "hotspot_reminder_setup_offered"
     const val PREF_SIGNAL_WIFI_BASELINE_PENDING = "signal_wifi_baseline_pending"
     const val PREF_CONTACT_NAME_ENABLED = "contact_name_enabled"
     // 日志

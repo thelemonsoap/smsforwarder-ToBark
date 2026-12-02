@@ -26,7 +26,8 @@ enum class PushTemplateKind(val id: String, val title: String, val group: String
     CHARGING_START("charging_start", "开始充电", "电量与充电", "【充电提醒】设备已开始{{ChargeType}}，当前电量：{{BatteryLevel}}%\n设备：{{PhoneInfo}}"),
     CHARGING_STOP("charging_stop", "结束充电", "电量与充电", "【充电提醒】设备已结束充电，当前电量：{{BatteryLevel}}%\n设备：{{PhoneInfo}}"),
     SIGNAL_LTE("signal_lte", "使用 LTE", "信号", "【信号提醒】现在使用{{Signal}}\n数据卡：{{Sim}}"),
-    SIGNAL_5G("signal_5g", "使用 5G", "信号", "【信号提醒】现在使用{{Signal}}\n数据卡：{{Sim}}")
+    SIGNAL_5G("signal_5g", "使用 5G", "信号", "【信号提醒】现在使用{{Signal}}\n数据卡：{{Sim}}"),
+    HOTSPOT_ENABLED("hotspot_enabled", "Wi-Fi 热点开启", "热点", "【Wi-Fi 热点已开启】{{HotspotNameLine}}{{PasswordLine}}\n设备：{{Device}}")
 }
 
 object PushTemplates {
@@ -84,6 +85,7 @@ object PushTemplates {
                 vars("Caller" to "呼叫方（姓名优先）", "Sender" to "呼叫方别名（同Caller）", "ContactName" to "联系人姓名", "Sim" to "接收卡", "Content" to "原提醒正文")
             PushTemplateKind.APP_NOTIFICATION -> vars("AppName" to "应用名", "Title" to "通知标题", "Content" to "通知正文", "PackageName" to "应用包名", "Sim" to "SIM信息（应用通知不提供，值为空）")
             PushTemplateKind.SIGNAL_LTE, PushTemplateKind.SIGNAL_5G -> vars("Signal" to "网络类型", "Sim" to "数据卡", "Content" to "原提醒正文")
+            PushTemplateKind.HOTSPOT_ENABLED -> vars("HotspotName" to "已保存的热点名称（可留空）", "HotspotNameLine" to "换行及热点名称整行（未填写时为空）", "HotspotPassword" to "热点密码（仅开启附带密码时有值）", "PasswordLine" to "换行及密码整行（不附带时为空）", "Content" to "原提醒正文")
             else -> vars("BatteryLevel" to "当前电量（不含%）", "Threshold" to "触发档位／阈值", "Direction" to "上升或下降",
                 "BatteryChange" to "变化说明", "ChargingState" to "充电状态（充电中／使用）", "ChargeType" to "充电类型", "ThresholdNote" to "同时触发的阈值提示", "PhoneInfo" to "本机SIM信息", "Sim" to "本机SIM信息别名（同PhoneInfo）", "Content" to "原提醒正文")
         }
@@ -105,6 +107,7 @@ val PushTemplateKind.forwardedMessageKind: ForwardedMessageKind get() = when (th
     PushTemplateKind.APP_NOTIFICATION -> ForwardedMessageKind.APP_NOTIFICATION
     PushTemplateKind.CHARGING_START, PushTemplateKind.CHARGING_STOP -> ForwardedMessageKind.CHARGING
     PushTemplateKind.SIGNAL_LTE, PushTemplateKind.SIGNAL_5G -> ForwardedMessageKind.SIGNAL
+    PushTemplateKind.HOTSPOT_ENABLED -> ForwardedMessageKind.HOTSPOT
     else -> ForwardedMessageKind.BATTERY
 }
 
@@ -125,6 +128,13 @@ object PushMessageFactory {
     fun signal(signal: MobileSignal, sim: String, time: String = now(), device: String = device()): PushMessage = PushMessage(
         if (signal == MobileSignal.LTE) PushTemplateKind.SIGNAL_LTE else PushTemplateKind.SIGNAL_5G,
         formatSignalAlert(signal,sim), common(formatSignalAlert(signal,sim),time,device,sim) + ("Signal" to signal.label))
+    fun hotspot(name: String, password: String?, time: String = now(), device: String = device()): PushMessage {
+        val passwordLine = password?.takeIf { it.isNotEmpty() }?.let { "\n密码：$it" }.orEmpty()
+        val nameLine = name.takeIf { it.isNotBlank() }?.let { "\n热点：$it" }.orEmpty()
+        val message = "【Wi-Fi 热点已开启】$nameLine$passwordLine\n设备：$device"
+        return PushMessage(PushTemplateKind.HOTSPOT_ENABLED, message, mapOf("Content" to message, "Time" to time, "Device" to device,
+            "HotspotName" to name, "HotspotNameLine" to nameLine, "HotspotPassword" to password.orEmpty(), "PasswordLine" to passwordLine))
+    }
     fun battery(kind: PushTemplateKind, message: String, percent: Int, charging: Boolean, phoneInfo: String,
                 threshold: Int? = null, step: BatteryStep? = null, chargeType: String = "", thresholdNote: String = "",
                 time: String = now(), device: String = device()): PushMessage {
@@ -142,6 +152,7 @@ object PushMessageFactory {
             "2026-11-04 12:30:00","Samsung Galaxy","SIM 1","张三",kind == PushTemplateKind.CALL_SUPPLEMENT)
         PushTemplateKind.APP_NOTIFICATION -> app(AppNotification("preview","com.example.chat",appName,"张三","会议改到下午三点。",0),"2026-11-04 12:30:00","Samsung Galaxy")
         PushTemplateKind.SIGNAL_LTE, PushTemplateKind.SIGNAL_5G -> signal(if (kind == PushTemplateKind.SIGNAL_LTE) MobileSignal.LTE else MobileSignal.FIVE_G,"SIM 1","2026-11-04 12:30:00","Samsung Galaxy")
+        PushTemplateKind.HOTSPOT_ENABLED -> hotspot("iForwarder 热点", "Example1234", "2026-12-01 12:30:00", "Samsung Galaxy")
         PushTemplateKind.SMS -> PushMessage(kind,"会议验证码：123456",mapOf("Sender" to "张三","Content" to "会议验证码：123456","Code" to "123456","Sim" to "SIM 1","Keyword" to "验证码","Time" to "2026-11-04 12:30:00","Channel" to "Bark"))
         else -> {
             val percent=when(kind) { PushTemplateKind.BATTERY_LOW -> 20; PushTemplateKind.BATTERY_HIGH -> 90; else -> 50 }
