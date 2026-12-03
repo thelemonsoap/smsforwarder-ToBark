@@ -5,6 +5,9 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.provider.DocumentsContract
+import android.provider.OpenableColumns
+import android.content.ClipData
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -16,9 +19,42 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import com.lanbing.smsforwarder.localsend.ReceivedFileOpener
 import com.lanbing.smsforwarder.localsend.SharedResult
+import com.lanbing.smsforwarder.localsend.LocalSendManager
+import com.lanbing.smsforwarder.localsend.ReceivedDocumentsProvider
+import com.lanbing.smsforwarder.localsend.ReceivedDirectoryBrowser
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+
+@Composable
+internal fun rememberReceivedDirectoryOpener(manager: LocalSendManager, onOpen: (SharedResult) -> Unit): () -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { result ->
+        result.data?.data?.takeIf { result.resultCode == android.app.Activity.RESULT_OK }?.let { uri -> scope.launch {
+            val file = withContext(Dispatchers.IO) { runCatching {
+                var name = "接收文件"
+                context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+                    if (cursor.moveToFirst()) name = cursor.getString(0) ?: name
+                }
+                SharedResult(name = name, mime = context.contentResolver.getType(uri).orEmpty(), size = 0, uri = uri)
+            }.getOrNull() }
+            if (file != null) onOpen(file)
+        } }
+    }
+    return {
+        try {
+            try {
+                val intent = ReceivedDirectoryBrowser.viewIntent(context, manager.receivedDirectory())
+                if (intent.action == Intent.ACTION_OPEN_DOCUMENT) picker.launch(intent) else context.startActivity(intent)
+            } catch (_: ActivityNotFoundException) {
+                picker.launch(ReceivedDirectoryBrowser.pickerIntent(context, manager.receivedDirectory()))
+            }
+        } catch (_: Exception) {
+            Toast.makeText(context, "无法打开保存目录，请检查目录授权或文件管理器。", Toast.LENGTH_LONG).show()
+        }
+    }
+}
 
 /** Opening never browses a folder; Android asks the user to confirm every APK installation. */
 @Composable

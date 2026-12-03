@@ -28,15 +28,20 @@ class ReceivedFileNativeTest {
         val context = instrumentation.targetContext
         val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
         prefs.edit().clear().putBoolean(Constants.PREF_PRIVACY_AGREED, true).commit()
-        val inbox = File(context.filesDir, "localsend/inbox").apply { mkdirs() }
+        val inbox = File(context.filesDir, "localsend/inbox").apply { deleteRecursively(); mkdirs() }
+        val older = (1..2).map { File(inbox, "更早的文件$it.txt").apply { writeText("older fixture") } }
+        val hidden = File(inbox, "可隐藏的文件.txt").apply { writeText("hidden fixture") }
+        File(inbox, ".part-${java.util.UUID.randomUUID()}").writeText("unfinished fixture")
+        File(context.filesDir, "private-sentinel-test.txt").writeText("must not be exposed")
         val apk = File(inbox, "直接安装测试.apk"); File(context.applicationInfo.sourceDir).copyTo(apk, overwrite = true)
         val pdf = File(inbox, "直接打开测试.pdf").apply { writeText("%PDF-1.4\niForwarder-Received-PDF-Fixture\n%%EOF") }
         val results = JSONArray()
-        listOf(apk, pdf).forEach { file -> results.put(JSONObject().put("id", file.name).put("name", file.name)
+        val allFiles = older + listOf(hidden, apk, pdf)
+        allFiles.forEach { file -> results.put(JSONObject().put("id", file.name).put("name", file.name)
             .put("mime", "application/octet-stream").put("size", file.length())
             .put("uri", FileProvider.getUriForFile(context, "${context.packageName}.localsend.files", file).toString())) }
         val entry = JSONObject().put("id", "received-native").put("incoming", true).put("peer", "测试设备")
-            .put("names", JSONArray(listOf(apk.name, pdf.name))).put("bytes", apk.length() + pdf.length())
+            .put("names", JSONArray(allFiles.map { it.name })).put("bytes", allFiles.sumOf { it.length() })
             .put("status", "接收完成").put("time", System.currentTimeMillis()).put("results", results)
         context.getSharedPreferences("localsend_preferences_v1", Context.MODE_PRIVATE).edit().clear().putString("history", JSONArray().put(entry).toString()).commit()
         val pid = android.os.Process.myPid()
@@ -56,7 +61,8 @@ class ReceivedFileNativeTest {
         }
         try {
             instrumentation.runOnMainSync { context.startActivity(Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TASK)) }
-            assertEquals(2, LocalSendManager.get(context).state.value.history.single().results.size)
+            val manager = LocalSendManager.get(context)
+            assertEquals(5, manager.state.value.history.single().results.size)
             assertFalse(context.packageManager.canRequestPackageInstalls())
             report("receivedFilesReady")
             // The host alone owns UI automation; two automation connections would conflict.
@@ -65,9 +71,20 @@ class ReceivedFileNativeTest {
             report("receivedInstallerVerified")
             waitFor("Cross-app PDF read grant failed") { "pdf" in verified }
             report("receivedPdfVerified")
+            report("receivedManageReady")
+            waitFor("Hidden file did not leave two fixed recent slots") { "hidden" in verified }
+            assertTrue(hidden.exists())
+            assertEquals(listOf(pdf.name, apk.name), com.lanbing.smsforwarder.localsend.visibleRecentReceivedFiles(manager.state.value).map { it.name })
+            waitFor("Confirmed deletion failed") { "deleted" in verified }
+            assertFalse(apk.exists())
+            assertEquals(listOf(pdf.name), com.lanbing.smsforwarder.localsend.visibleRecentReceivedFiles(manager.state.value).map { it.name })
+            waitFor("File manager did not show all retained files") { "all" in verified }
+            val restored = LocalSendManager(context)
+            assertEquals(listOf(pdf.name), com.lanbing.smsforwarder.localsend.visibleRecentReceivedFiles(restored.state.value).map { it.name })
+            report("receivedManagementVerified")
             assertEquals(pid, android.os.Process.myPid())
             assertTrue(prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false))
-            assertTrue(apk.exists() && pdf.exists())
+            assertTrue(hidden.exists() && pdf.exists() && older.all { it.exists() })
         } finally {
             context.unregisterReceiver(receiver)
             LocalSendManager.get(context).setReceiving(false)

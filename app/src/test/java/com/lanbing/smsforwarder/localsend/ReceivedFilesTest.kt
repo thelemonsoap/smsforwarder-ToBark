@@ -50,4 +50,16 @@ class ReceivedFilesTest {
         assertEquals(listOf(newest, old), receivedFiles(state))
         assertEquals(listOf(newest, old), receivedFiles(state.copy(results = emptyList())))
     }
+    @Test fun theThreeMostRecentCompletionsAreChosenBeforeHiddenAndDeletedItemsAreRemoved() {
+        val files = (0..5).map { file("$it.txt") }
+        val state = LocalSendState(results = files)
+        assertEquals(listOf(files[5], files[4], files[3]), recentReceivedFileSlots(state))
+        val hidden = state.copy(hiddenReceivedUris = setOf(files[4].uri.toString()))
+        assertEquals(listOf(files[5], files[3]), visibleRecentReceivedFiles(hidden))
+        val deleted = hidden.copy(deletedReceivedUris = setOf(files[5].uri.toString()))
+        assertEquals(listOf(files[3]), visibleRecentReceivedFiles(deleted))
+        assertTrue(visibleRecentReceivedFiles(deleted.copy(hiddenReceivedUris = deleted.hiddenReceivedUris + files[3].uri.toString())).isEmpty())
+        val newer = file("new.txt")
+        assertEquals(listOf(newer), visibleRecentReceivedFiles(deleted.copy(results = files + newer)))
+    }
 }

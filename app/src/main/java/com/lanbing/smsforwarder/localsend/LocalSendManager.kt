@@ -35,6 +35,8 @@ class LocalSendManager internal constructor(
         destination = if (prefs.getString("destination", null) == null) "应用内接收文件夹" else prefs.getString("destination_name", "已授权的文件夹").orEmpty(),
         destinationConfigured = prefs.getBoolean("destination_configured", prefs.contains("destination")),
         gallery = prefs.getBoolean("gallery", true), autoTrusted = prefs.getBoolean("auto_trusted", false), pinEnabled = prefs.getBoolean("pin_enabled", false),
+        hiddenReceivedUris = prefs.getStringSet("received_hidden", emptySet()).orEmpty().toSet(),
+        deletedReceivedUris = prefs.getStringSet("received_deleted", emptySet()).orEmpty().toSet(),
         trustedDevices = prefs.all.filterKeys { it.startsWith("trusted_") }.mapKeys { it.key.removePrefix("trusted_") }.mapValues { it.value.toString() } ))
     val state = _state.asStateFlow()
     val storage = LocalSendStorage(context)
@@ -102,6 +104,7 @@ class LocalSendManager internal constructor(
             error = if (it.error == "请先选择文件保存目录") null else it.error) }
     }
     private fun destination(): Uri? = prefs.getString("destination", null)?.let(Uri::parse)
+    internal fun receivedDirectory(): Uri? = destination()
 
     fun visible(value: Boolean) {
         screenVisible = value
@@ -474,6 +477,49 @@ class LocalSendManager internal constructor(
     fun cancelTransfer() { cancelled = true; outgoingCalls.forEach(Call::cancel); receiver?.cancelByUser(); patch { it.copy(outboundPinRequired = null) } }
     fun clearResults() { patch { it.copy(results = emptyList(), progress = it.progress?.takeUnless { progress -> progress.finished }) } }
     fun clearHistory() { patch { it.copy(history = emptyList()) }; prefs.edit().remove("history").apply() }
+    fun hideReceivedFile(result: SharedResult) = synchronized(stateLock) {
+        val uri = result.uri?.toString() ?: return@synchronized
+        if (receivedFiles(_state.value).none { it.uri.toString() == uri }) return@synchronized
+        val hidden = _state.value.hiddenReceivedUris + uri
+        prefs.edit().putStringSet("received_hidden", hidden).apply()
+        _state.value = _state.value.copy(hiddenReceivedUris = hidden)
+    }
+    internal fun markReceivedFileDeleted(uri: Uri) = synchronized(stateLock) {
+        val deleted = _state.value.deletedReceivedUris + uri.toString()
+        prefs.edit().putStringSet("received_deleted", deleted).apply()
+        _state.value = _state.value.copy(deletedReceivedUris = deleted,
+            selected = _state.value.selected.filterNot { it.uri == uri })
+    }
+    fun deleteReceivedFile(result: SharedResult, onFailure: ((String) -> Unit)? = null): Job = scope.launch {
+        val uri = result.uri ?: return@launch
+        var failure: String? = null
+        val allowed = synchronized(stateLock) {
+            val current = _state.value
+            when {
+                receivedFiles(current).none { it.uri == uri } || uri.toString() in current.deletedReceivedUris || uri.toString() in current.deletingReceivedUris -> false
+                current.progress?.let { !it.incoming && !it.finished } == true && current.selected.any { it.uri == uri } -> {
+                    failure = "文件正在发送，请完成或取消传输后再删除。"; false
+                }
+                else -> { _state.value = current.copy(deletingReceivedUris = current.deletingReceivedUris + uri.toString()); true }
+            }
+        }
+        if (allowed) try {
+            check(storage.deleteReceived(uri))
+            markReceivedFileDeleted(uri)
+        } catch (_: Exception) {
+            failure = "无法删除文件，请检查保存目录授权，或在文件管理器中删除。"
+        } finally {
+            patch { it.copy(deletingReceivedUris = it.deletingReceivedUris - uri.toString()) }
+        }
+        if (failure != null && onFailure != null) withContext(Dispatchers.Main) { onFailure(checkNotNull(failure)) }
+    }
+    private fun pruneReceivedFileFlags() = synchronized(stateLock) {
+        val known = receivedFiles(_state.value).map { it.uri.toString() }.toSet()
+        val hidden = _state.value.hiddenReceivedUris.intersect(known)
+        val deleted = _state.value.deletedReceivedUris.intersect(known)
+        prefs.edit().putStringSet("received_hidden", hidden).putStringSet("received_deleted", deleted).apply()
+        _state.value = _state.value.copy(hiddenReceivedUris = hidden, deletedReceivedUris = deleted)
+    }
     fun addResultToSelection(result: SharedResult) { if (result.text != null) addText(result.text) else result.uri?.let { addUris(listOf(it)) } }
     fun receiveSharedText(text: String) { patch { it.copy(results = listOf(SharedResult(name = "系统分享文本", mime = "text/plain", size = text.toByteArray().size.toLong(), text = text))) } }
     fun requestBarkImport(text: String) { val parsed = BarkImportParser.parse(text, manual = true) ?: return; patch { it.copy(importRequest = parsed) } }
@@ -487,6 +533,7 @@ class LocalSendManager internal constructor(
             json.put(JSONObject().put("id", entry.id).put("incoming", entry.incoming).put("peer", entry.peer).put("names", JSONArray(entry.names.take(200))).put("bytes", entry.bytes).put("status", entry.status).put("time", entry.time).put("results", results))
         }
         prefs.edit().putString("history", json.toString()).apply()
+        pruneReceivedFileFlags()
     }
     private fun loadHistory() {
         if (_state.value.history.isNotEmpty()) return
@@ -498,6 +545,7 @@ class LocalSendManager internal constructor(
                     (0 until files.length()).map { j -> val f = files.getJSONObject(j); SharedResult(f.getString("id"), f.getString("name"), f.getString("mime"), f.getLong("size"), Uri.parse(f.getString("uri")), note = f.optString("note")) })
             }
             patch { it.copy(history = entries) }
+            pruneReceivedFileFlags()
         }
     }
     private fun stopIfIdle() {

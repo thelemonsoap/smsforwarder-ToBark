@@ -2,15 +2,53 @@ package com.lanbing.smsforwarder.localsend
 
 import android.content.ClipData
 import android.content.Intent
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.provider.DocumentsContract
 import android.webkit.MimeTypeMap
 import java.util.Locale
 
 /** Files remain available on Receive after another transfer, using the saved content grants. */
 fun receivedFiles(state: LocalSendState): List<SharedResult> =
-    (state.results.asSequence() + state.history.asSequence().filter { it.incoming }
-        .sortedByDescending { it.time }.flatMap { it.results.asSequence() })
+    (state.results.asReversed().asSequence() + state.history.asSequence().filter { it.incoming }
+        .sortedByDescending { it.time }.flatMap { it.results.asReversed().asSequence() })
         .filter { it.text == null && it.uri?.scheme == "content" }
         .distinctBy { it.uri.toString() }.toList()
+
+/** Choose the three newest slots first. Hiding/deleting a slot must never backfill older files. */
+fun recentReceivedFileSlots(state: LocalSendState): List<SharedResult> = receivedFiles(state).take(3)
+fun visibleRecentReceivedFiles(state: LocalSendState): List<SharedResult> = recentReceivedFileSlots(state)
+    .filterNot { it.uri.toString() in state.hiddenReceivedUris || it.uri.toString() in state.deletedReceivedUris }
+
+object ReceivedDirectoryBrowser {
+    private fun tree(context: Context, destination: Uri?): Uri = (destination ?:
+        DocumentsContract.buildTreeDocumentUri(ReceivedDocumentsProvider.authority(context), ReceivedDocumentsProvider.ROOT_ID)).also {
+        require(it.scheme == "content" && it.pathSegments.firstOrNull() == "tree")
+    }
+    fun viewIntent(context: Context, destination: Uri?): Intent {
+        // Directory VIEW can silently open a provider's root instead of the chosen subfolder.
+        // The system document browser has a supported initial-location contract for tree URIs.
+        if (destination != null) return pickerIntent(context, destination)
+        val tree = tree(context, destination)
+        val uri = DocumentsContract.buildRootUri(ReceivedDocumentsProvider.authority(context), ReceivedDocumentsProvider.ROOT_ID)
+        return Intent(Intent.ACTION_VIEW).setDataAndType(uri,
+            "vnd.android.document/root")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PREFIX_URI_PERMISSION)
+            .apply { clipData = ClipData.newRawUri("接收文件夹", tree) }
+    }
+    fun pickerIntent(context: Context, destination: Uri?): Intent {
+        val tree = tree(context, destination)
+        return Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION).apply {
+            if (Build.VERSION.SDK_INT >= 26) {
+                putExtra(DocumentsContract.EXTRA_INITIAL_URI, if (destination == null)
+                    DocumentsContract.buildRootUri(ReceivedDocumentsProvider.authority(context), ReceivedDocumentsProvider.ROOT_ID)
+                    else DocumentsContract.buildDocumentUriUsingTree(tree, DocumentsContract.getTreeDocumentId(tree)))
+            }
+        }
+    }
+}
 
 object ReceivedFileOpener {
     const val APK_MIME = "application/vnd.android.package-archive"

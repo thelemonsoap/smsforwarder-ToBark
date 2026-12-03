@@ -85,6 +85,16 @@ with report.open('wb') as log:
             if 'com.android.systemui' in packages and fullscreen_tip is not None:
                 tap(fullscreen_tip)
                 continue
+            status = report.read_text()
+            view = re.search(r'directoryViewReady=([\w-]+)', status)
+            view_file = re.search(r'directoryViewFile=([^\r\n]+)', status)
+            if phase == 'completed' and view is not None and view_file is not None:
+                if 'com.android.documentsui' in packages and any(n.get('text') == view_file.group(1) for n in items):
+                    report.with_suffix('.view-selected-directory.png').write_bytes(device('exec-out', 'screencap', '-p'))
+                    device('shell', 'am', 'broadcast', '-a', 'com.lanbing.smsforwarder.bark.preview.NATIVE_DIRECTORY_VIEW',
+                           '-p', 'com.lanbing.smsforwarder.bark.preview', '--es', 'nonce', view.group(1))
+                    device('shell', 'input', 'keyevent', 'KEYCODE_BACK'); phase = 'completed-viewed'
+                continue
             choose = find(items, texts=('选择保存目录',))
             if phase == 'first-prompt' and choose is not None:
                 report.with_suffix('.first-prompt.png').write_bytes(device('exec-out', 'screencap', '-p'))
@@ -127,6 +137,6 @@ with report.open('wb') as log:
     finally:
         if process.poll() is None: process.terminate()
 text = report.read_text()
-if phase != 'completed' or 'OK (6 tests)' not in text or 'FAILURES!!!' in text:
+if phase != 'completed-viewed' or 'directoryViewVerified=true' not in text or 'OK (6 tests)' not in text or 'FAILURES!!!' in text:
     raise RuntimeError('Native checks failed; see '+str(report))
 print('Passed 6 native checks, including real picker cancellation, persisted directory grant and file transfer.')
