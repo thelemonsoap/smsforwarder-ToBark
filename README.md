@@ -1,4 +1,4 @@
-> v3.2.0：新增 Wi-Fi 热点开启提醒，名称和密码可跳过或稍后补充；Bark 可按通道确认风险后关闭端到端加密，并提供生成密钥和用 LocalSend 传递的步骤。横屏压缩顶栏、收发切换及底部导航，媒体入口直接打开系统相册。
+> v3.2.1：接收页保留最近收到的文件，点击可直接交给对应应用打开，APK 可直接进入系统安装确认页。快速来电提醒默认开启，等号码上限由 3 秒缩至 0.3 秒，慢通讯录查询不会拖住推送；设置立即生效，无需重启应用。
 
 > v3.0.1 安全升级（内部版本 28）：Bark 通道默认采用 AES-256-GCM 端到端加密，加密模式缺少密钥时停止发送。v3.2.0 起可在每个通道中主动确认风险后关闭加密。升级前请阅读 [配置与升级说明](V3_UPGRADE_GUIDE.txt)。加密模式下 Android 与 iPhone Bark 必须配置同一密钥；系统备份已禁用。企业机器人通道不具备此加密。
 
@@ -6,9 +6,9 @@
 
 基于 [SmsForwarder.cn / smsforwarder](https://github.com/Lucian-Wang/smsforwarder) 修改的非官方 Android 开源增强分支，修改基础为 v2.9.8，由 [thelemonsoap](https://github.com/thelemonsoap) 维护。原项目曾使用 `huahaotech/smsforwarder.cn` 地址，GitHub 当前 Fork 关联以上方上游仓库为准。
 
-**当前版本：3.2.0-bark.35，内部版本号 versionCode：35，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通，并在 Android 16 系统虚拟设备验证原生 TLS、页内重试与系统保存目录授权；你的 Android 17 手机及 iPhone 仍需安装后实测。**
+**当前版本：3.2.1-bark.36，内部版本号 versionCode：36，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通，并在 Android 16 系统虚拟设备验证原生 TLS、页内重试与系统保存目录授权；你的 Android 17 手机及 iPhone 仍需安装后实测。**
 
-[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.2.0-bark.35.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [热点提醒](HOTSPOT_GUIDE.md) · [加密与密钥传输](BARK_ENCRYPTION_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
+[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.2.1-bark.36.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [热点提醒](HOTSPOT_GUIDE.md) · [加密与密钥传输](BARK_ENCRYPTION_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
 
 ## 页面介绍
 
@@ -17,6 +17,10 @@
 <img src="docs/images/v3.1.4-home.png" width="270" alt="iForwarder 首页：统一字体的名称与转发状态">
 
 <img src="docs/images/v3.1.3-send.png" width="270" alt="LocalSend 发送：四类内容、扫码连接与手动连接"> <img src="docs/images/v3.1.3-receive.png" width="270" alt="LocalSend 接收：接收开关、二维码与保存位置"> <img src="docs/images/v3.1.3-receive-qr.png" width="270" alt="接收二维码：本机地址、证书指纹与适用范围">
+
+<img src="docs/images/v3.2.1-received-files.png" width="270" alt="接收文件列表：APK 直接安装，PDF 直接打开">
+
+接收文件图来自 Android 16 系统虚拟设备，使用测试 APK 和示例 PDF；点“安装”后由系统确认，不会自动安装。
 
 <img src="docs/images/v3.2.0-hotspot-settings.png" width="270" alt="Wi-Fi 热点提醒：资料可跳过、密码可选">
 
@@ -36,6 +40,7 @@
 
 - 支持 Bark、自定义 Webhook，以及原项目的企业微信、钉钉、飞书等转发渠道。
 - 支持短信、来电、未接／拒接、号码补充、应用通知、电量及 LTE／5G 切换提醒。
+- 快速来电提醒默认开启：号码已知时立即进入发送流程，未知时最多等 0.3 秒；通讯录查询最多占用 0.25 秒，超时先显示号码。可在电话提醒设置中关闭快速模式，恢复最多等 3 秒；系统稍后提供号码时最多补发一次。以上是应用等待时间，不是对 Bark／Apple APNs 到达时间的保证。
 - 14 类推送可分别设置模板；应用通知还支持按应用单独覆盖模板，自由安排应用名、标题和正文的位置。
 - 模板变量菜单默认收起，展开后可查看该类模板支持的全部变量，并点击插入。
 - Wi-Fi 热点成功开启时提醒一次；名称和密码可不填，设置中可随时补充。密码默认不附带，支持指定通道和自定义模板。
@@ -46,6 +51,7 @@
 - 半透明黑色桌面小组件，按发送成功与服务状态事件更新，无定时刷新；磨砂采用静态纹理，不包含壁纸实时模糊。
 - LocalSend 协议 v2：自动发现、手动 IP/端口及扫码连接、接收二维码、首次连接证书核对、记住设备、可选 PIN、进度、取消和重试未完成项目。
 - 首次收到文件时选择并记住保存目录，也可明确选择应用内接收文件夹；纯文本不弹目录提示。可在接收偏好中更换目录或另行开启保存到相册。
+- 接收页汇总本次与本地接收记录中的文件，点击文件行或“打开”直接交给对应查看器，APK 显示“安装”并进入系统安装确认。首次安装 APK 时由用户按系统提示授权，不自动安装；没有对应查看器或文件已被移动时提示原因。
 - 媒体按钮直达系统相册多选照片和视频；音频有独立入口。横屏采用紧凑顶栏、收发切换和图文横排 dock。媒体保持原文件，文件夹保留相对层级；可选 ZIP 保留空目录。Android 系统分享菜单可将内容交给本应用发送。
 - 文本接收支持查看、复制、另存和再次分享。Bark 链接或标注的服务器与 Key 可确认导入，名称必填，含义不明的 Key 需要手动选择用途。
 
@@ -64,11 +70,11 @@
 使用 JDK 17、仓库自带的 Gradle Wrapper 8.4，以及 Android SDK 34。版本集中在根目录 `gradle.properties`：
 
 ```properties
-barkVersionName=3.2.0
-barkVersionCode=35
+barkVersionName=3.2.1
+barkVersionCode=36
 ```
 
-以上配置生成 3.2.0-bark.35。后续版本的内部编号必须大于 35；这个编号同时用于 Bark 后缀和 Android 内部版本号。
+以上配置生成 3.2.1-bark.36。后续版本的内部编号必须大于 36；这个编号同时用于 Bark 后缀和 Android 内部版本号。
 
 本机恢复自己保存的原签名备份后运行：
 

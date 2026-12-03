@@ -40,6 +40,7 @@ data class ExportConfig(
     val contentBlacklist: List<String> = emptyList(),
     val callReminderEnabled: Boolean = false,
     val missedCallReminderEnabled: Boolean = false,
+    val callFastReminderEnabled: Boolean = true,
     val callReminderChannelId: String? = null,
     val signalReminderEnabled: Boolean = false,
     val signalReminderChannelId: String? = null,

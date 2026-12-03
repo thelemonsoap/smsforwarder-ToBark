@@ -57,6 +57,16 @@ class PushTemplateDeliveryTest {
         assertEquals(config().appNotificationTemplates,PushTemplates.readMap(prefs,Constants.PREF_APP_PUSH_TEMPLATES))
         assertEquals(config().globalMessageTemplate,prefs.getString(Constants.PREF_GLOBAL_MESSAGE_TEMPLATE,null))
     }
+    @Test fun callSpeedPreferenceRoundTripsAndOldBackupsUseFastMode() {
+        val slow = config().copy(callFastReminderEnabled = false)
+        val json = ConfigManager.generateConfigJson(slow)
+        assertFalse(JSONObject(json).getBoolean("callFastReminderEnabled"))
+        ConfigManager.importConfigFromJson(context, json) { }
+        assertFalse(prefs.getBoolean(Constants.PREF_CALL_FAST_REMINDER_ENABLED, true))
+        val legacy = JSONObject(json).apply { remove("callFastReminderEnabled") }
+        ConfigManager.importConfigFromJson(context, legacy.toString()) { }
+        assertTrue(prefs.getBoolean(Constants.PREF_CALL_FAST_REMINDER_ENABLED, false))
+    }
     @Test fun importingAnOlderBackupDoesNotEraseNewTemplates() {
         PushTemplates.save(prefs,PushTemplateKind.SIGNAL_5G,"5G {{Time}}")
         val json=JSONObject(ConfigManager.generateConfigJson(config())).apply { remove("pushTemplates");remove("appNotificationTemplates") }

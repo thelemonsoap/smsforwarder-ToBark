@@ -72,7 +72,9 @@ object CallDispatcher {
         val routed = result?.alert
         if (routed != null && (routed.alert.kind != CallAlertKind.MISSED ||
                     prefs.getBoolean(Constants.PREF_MISSED_CALL_REMINDER_ENABLED, false))) {
-            deliveryQueue.enqueue(routed, SystemClock.elapsedRealtime())
+            deliveryQueue.enqueue(routed, SystemClock.elapsedRealtime(),
+                if (prefs.getBoolean(Constants.PREF_CALL_FAST_REMINDER_ENABLED, true)) CallAlertDeliveryQueue.FAST_WAIT_MILLIS
+                else CallAlertDeliveryQueue.FULL_NUMBER_WAIT_MILLIS)
         }
         if (!number.isNullOrBlank()) LogStore.append(app, "电话号码事件：$source，${state.name}（系统已提供号码）")
         finish?.let {
@@ -98,11 +100,13 @@ object CallDispatcher {
             val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(latest.alert.startedAtMillis))
             val device = listOf(Build.MANUFACTURER, Build.MODEL).distinct().joinToString(" ")
             val text by lazy {
-                val contactName = ContactNameResolver.resolve(app, latest.alert.number)
+                val contactName = if (prefs.getBoolean(Constants.PREF_CALL_FAST_REMINDER_ENABLED, true))
+                    ContactNameResolver.resolveForCall(app, latest.alert.number)
+                else ContactNameResolver.resolve(app, latest.alert.number)
                 PushMessageFactory.call(latest.alert, time, device, latest.sim, contactName, delivery.numberSupplement)
             }
             val label = if (delivery.numberSupplement) "来电号码补充" else "电话提醒"
-            if (latest.alert.number.isBlank()) LogStore.append(app, "电话提醒：等待号码 3 秒后仍未获得，先发送未知号码提醒")
+            if (latest.alert.number.isBlank()) LogStore.append(app, "电话提醒：系统尚未提供号码，先发送未知号码提醒")
             sendMessage(app, label, "", eventGeneration, requirePhone = true, messageBuilder = { channel -> text.render(prefs, channel) }) {
                 if (remaining.decrementAndGet() == 0) completions.forEach { it() }
             }
@@ -110,7 +114,7 @@ object CallDispatcher {
         if (deliveryQueue.hasPending()) {
             val tick = Runnable { if (eventGeneration == generation) flushPending(app) }
             pendingTick = tick
-            handler.postDelayed(tick, 100L)
+            handler.postDelayed(tick, deliveryQueue.nextDelay(SystemClock.elapsedRealtime()) ?: 0L)
         }
     }
 
@@ -151,7 +155,14 @@ object CallDispatcher {
                             failures.incrementAndGet()
                             return@execute
                         }
-                        val sent = WebhookSender.sendTextMessage(channel.target, messageBuilder?.invoke(channel.name) ?: message, channel.type, BarkKeyStore.read(context, channel.id), messageKind = com.lanbing.smsforwarder.ForwardedMessageKind.PHONE, encryptBark = BarkKeyStore.shouldEncrypt(context, channel))
+                        val body = messageBuilder?.invoke(channel.name) ?: message
+                        // Contact lookup may yield while the user disables forwarding or revokes consent.
+                        if (!prefs.getBoolean(Constants.PREF_ENABLED, false) || !prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false) ||
+                            eventGeneration != generation || (requirePhone && !allowed(context))) {
+                            failures.incrementAndGet()
+                            return@execute
+                        }
+                        val sent = WebhookSender.sendTextMessage(channel.target, body, channel.type, BarkKeyStore.read(context, channel.id), messageKind = com.lanbing.smsforwarder.ForwardedMessageKind.PHONE, encryptBark = BarkKeyStore.shouldEncrypt(context, channel))
                         if (!sent.success) failures.incrementAndGet()
                         LogStore.append(context, "$label → ${channel.name}：${if (sent.success) "成功" else "失败：${sent.errorMessage}"}")
                     } catch (e: Exception) {

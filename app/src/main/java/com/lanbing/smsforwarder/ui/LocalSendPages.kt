@@ -26,6 +26,7 @@ import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -290,6 +291,9 @@ private fun mediaIcon(mime: String): ImageVector = when {
     var alias by remember(state.alias) { mutableStateOf(state.alias) }
     val context = LocalContext.current
     val chooseDestination = rememberLocalSendDestinationPicker(manager)
+    val openFile = rememberReceivedFileOpener()
+    val files = remember(state.results, state.history) { receivedFiles(state) }
+    val texts = state.results.filter { it.text != null }
     val saveText = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("text/plain")) { uri ->
         val text = state.results.singleOrNull()?.text
         if (uri != null && text != null) manager.saveText(text, uri)
@@ -311,16 +315,11 @@ private fun mediaIcon(mime: String): ImageVector = when {
             if (state.fingerprint.isNotEmpty()) SelectionContainer { Text("证书指纹：${state.fingerprint.chunked(8).joinToString(" ")}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
         } }
         state.progress?.takeIf { it.incoming }?.let { progress -> item { LocalSendProgressCard(progress, manager) } }
-        if (state.results.isNotEmpty()) {
+        if (files.isNotEmpty()) item { ReceivedFilesCard(files, openFile) { files.forEach(manager::addResultToSelection) } }
+        if (texts.isNotEmpty()) {
             item { ShareCard {
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("最近收到", style = MaterialTheme.typography.titleMedium); TextButton(onClick = manager::clearResults) { Text("收起") } }
-                state.results.forEach { result ->
-                    if (result.text != null) LocalSendReceivedText(result, manager) { saveText.launch("收到的文本.txt") }
-                    else ShareFileRow(result.name, result.note.ifBlank { shareSize(result.size) }, mediaIcon(result.mime)) {
-                        IconButton(onClick = { openShared(context, result) }) { Icon(Icons.AutoMirrored.Outlined.OpenInNew, "打开 ${result.name}") }
-                    }
-                }
-                if (state.results.any { it.uri != null }) OutlinedButton(onClick = { state.results.forEach(manager::addResultToSelection) }, modifier = Modifier.fillMaxWidth()) { Text("添加到发送列表") }
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) { Text("最近收到的文本", style = MaterialTheme.typography.titleMedium); TextButton(onClick = manager::clearResults) { Text("收起") } }
+                texts.forEach { result -> LocalSendReceivedText(result, manager) { saveText.launch("收到的文本.txt") } }
             } }
         }
         item { ShareCard {
@@ -357,10 +356,30 @@ private fun mediaIcon(mime: String): ImageVector = when {
     }
 }
 
-private fun openShared(context: Context, result: SharedResult) {
-    val uri = result.uri ?: return
-    try { context.startActivity(Intent(Intent.ACTION_VIEW).setDataAndType(uri, result.mime).addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)) }
-    catch (_: Exception) { android.widget.Toast.makeText(context, "没有可打开此格式的应用，可添加到发送列表再次分享", android.widget.Toast.LENGTH_LONG).show() }
+@Composable internal fun ReceivedFilesCard(files: List<SharedResult>, onOpen: (SharedResult) -> Unit, onShare: () -> Unit) {
+    var expanded by rememberSaveable(files.firstOrNull()?.uri?.toString()) { mutableStateOf(true) }
+    ShareCard {
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("已接收的文件 · ${files.size}", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            TextButton(onClick = { expanded = !expanded }) { Text(if (expanded) "收起" else "展开") }
+        }
+        if (expanded) {
+            Text("点击文件直接打开，APK 可进入系统安装。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max = 320.dp).testTag("received-files-list"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                items(files, key = { it.uri.toString() }) { result ->
+                    Row(Modifier.fillMaxWidth().testTag("received-file-${result.id}").clickable { onOpen(result) }.padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(if (ReceivedFileOpener.isApk(result)) Icons.Outlined.Android else mediaIcon(ReceivedFileOpener.mime(result)), null, Modifier.size(26.dp))
+                        Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
+                            Text(result.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                            Text(result.note.ifBlank { shareSize(result.size) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                        }
+                        TextButton(onClick = { onOpen(result) }) { Text(if (ReceivedFileOpener.isApk(result)) "安装" else "打开") }
+                    }
+                }
+            }
+            OutlinedButton(onClick = onShare, modifier = Modifier.fillMaxWidth()) { Text("添加到发送列表") }
+        }
+    }
 }
 
 @Composable fun LocalSendProgressCard(progress: TransferProgress, manager: LocalSendManager) {
@@ -422,7 +441,7 @@ private fun openShared(context: Context, result: SharedResult) {
 }
 @Composable fun LocalSendHistoryPage(manager: LocalSendManager) {
     val state by manager.state.collectAsState()
-    val context = LocalContext.current
+    val openFile = rememberReceivedFileOpener()
     var selected by remember { mutableStateOf<TransferEntry?>(null) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = glassPagePadding(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item { Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) { Text("传输记录", style = MaterialTheme.typography.titleLarge); TextButton(onClick = manager::clearHistory) { Text("清空记录") } } }
@@ -439,7 +458,7 @@ private fun openShared(context: Context, result: SharedResult) {
         Column(Modifier.heightIn(max = 380.dp).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(entry.peer); Text(entry.status)
             entry.names.forEach { name -> Text(name, style = MaterialTheme.typography.bodySmall) }
-            entry.results.forEach { result -> TextButton(onClick = { openShared(context, result) }) { Text("打开 ${result.name}") } }
+            entry.results.forEach { result -> TextButton(onClick = { openFile(result) }) { Text("${if (ReceivedFileOpener.isApk(result)) "安装" else "打开"} ${result.name}") } }
         }
     }, confirmButton = { TextButton(onClick = { selected = null }) { Text("关闭") } }) }
 }

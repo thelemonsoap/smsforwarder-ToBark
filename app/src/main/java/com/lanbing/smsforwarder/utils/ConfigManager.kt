@@ -99,6 +99,7 @@ object ConfigManager {
             put("startOnBoot", config.startOnBoot)
             put("callReminderEnabled", config.callReminderEnabled)
             put("missedCallReminderEnabled", config.missedCallReminderEnabled)
+            put("callFastReminderEnabled", config.callFastReminderEnabled)
             if (config.callReminderChannelId != null) put("callReminderChannelId", config.callReminderChannelId)
             put("signalReminderEnabled", config.signalReminderEnabled)
             put("signalSendInitial", config.signalSendInitial)
@@ -332,6 +333,7 @@ object ConfigManager {
             editor.putBoolean(Constants.PREF_START_ON_BOOT, json.optBoolean("startOnBoot", false))
             editor.putBoolean(Constants.PREF_CALL_REMINDER_ENABLED, json.optBoolean("callReminderEnabled", false))
             editor.putBoolean(Constants.PREF_MISSED_CALL_REMINDER_ENABLED, json.optBoolean("missedCallReminderEnabled", false))
+            editor.putBoolean(Constants.PREF_CALL_FAST_REMINDER_ENABLED, json.optBoolean("callFastReminderEnabled", true))
             val callChannelId = json.optString("callReminderChannelId", "").takeUnless { json.isNull("callReminderChannelId") || it.isBlank() }
             editor.putString(Constants.PREF_CALL_REMINDER_CHANNEL_ID, callChannelId)
             editor.putBoolean(Constants.PREF_SIGNAL_REMINDER_ENABLED, json.optBoolean("signalReminderEnabled", false))

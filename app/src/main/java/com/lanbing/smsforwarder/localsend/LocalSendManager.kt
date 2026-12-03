@@ -57,6 +57,8 @@ class LocalSendManager internal constructor(
     private var pinItems: List<ShareItem> = emptyList()
     private val pins = mutableMapOf<String, String>()
 
+    init { loadHistory() }
+
     private fun patch(change: (LocalSendState) -> LocalSendState) = synchronized(stateLock) { _state.value = change(_state.value) }
     private fun error(message: String?) { patch { it.copy(error = message, busy = false) } }
     fun clearError() = error(null)
@@ -144,7 +146,6 @@ class LocalSendManager internal constructor(
         created.start()
         startDiscovery()
         announce()
-        loadHistory()
     }
     private fun info() = JSONObject().put("alias", _state.value.alias).put("version", "2.2")
         .put("deviceModel", android.os.Build.MODEL ?: "Android").put("deviceType", "mobile")

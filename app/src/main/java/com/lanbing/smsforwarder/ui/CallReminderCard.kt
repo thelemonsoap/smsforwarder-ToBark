@@ -36,6 +36,7 @@ fun CallReminderCard(channels: List<Channel>, permissionUpdateTrigger: Int) {
     var revision by remember { mutableStateOf(0) }
     var enabled by remember { mutableStateOf(prefs.getBoolean(Constants.PREF_CALL_REMINDER_ENABLED, false)) }
     var missed by remember { mutableStateOf(prefs.getBoolean(Constants.PREF_MISSED_CALL_REMINDER_ENABLED, false)) }
+    var fast by remember { mutableStateOf(prefs.getBoolean(Constants.PREF_CALL_FAST_REMINDER_ENABLED, true)) }
     var selectedId by remember { mutableStateOf(prefs.getString(Constants.PREF_CALL_REMINDER_CHANNEL_ID, null)) }
     var showChannels by remember { mutableStateOf(false) }
     var showNumberSettings by remember { mutableStateOf(false) }
@@ -65,6 +66,7 @@ fun CallReminderCard(channels: List<Channel>, permissionUpdateTrigger: Int) {
     LaunchedEffect(permissionUpdateTrigger) {
         enabled = prefs.getBoolean(Constants.PREF_CALL_REMINDER_ENABLED, false)
         missed = prefs.getBoolean(Constants.PREF_MISSED_CALL_REMINDER_ENABLED, false)
+        fast = prefs.getBoolean(Constants.PREF_CALL_FAST_REMINDER_ENABLED, true)
         selectedId = prefs.getString(Constants.PREF_CALL_REMINDER_CHANNEL_ID, null)
         refresh()
     }
@@ -90,6 +92,15 @@ fun CallReminderCard(channels: List<Channel>, permissionUpdateTrigger: Int) {
                 style = MaterialTheme.typography.bodySmall)
             if (enabled) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("快速来电提醒", Modifier.weight(1f))
+                    Switch(fast, onCheckedChange = {
+                        fast = it
+                        prefs.edit().putBoolean(Constants.PREF_CALL_FAST_REMINDER_ENABLED, it).apply()
+                    })
+                }
+                Text(if (fast) "号码最多等 0.3 秒，获得号码即推送；通讯录查询过慢时先显示号码。" else
+                    "号码最多等 3 秒，获得号码即推送，优先等齐来电信息。", style = MaterialTheme.typography.bodySmall)
+                Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("未接／拒接后再提醒一次", Modifier.weight(1f))
                     Switch(missed, onCheckedChange = {
                         missed = it
@@ -107,7 +118,7 @@ fun CallReminderCard(channels: List<Channel>, permissionUpdateTrigger: Int) {
                     OutlinedButton(onClick = { numberPermission.launch(Manifest.permission.READ_CALL_LOG) }) { Text("授权显示来电号码（可选）") }
                 }
                 Text("号码权限用于获取此次来电号码，不读取历史通话记录；部分系统即使授权也可能隐藏号码。", style = MaterialTheme.typography.bodySmall)
-                Text("号码最多等待 3 秒，获得号码即推送；仍未知则先提醒。系统稍后补交号码时，最多再发一次‘来电号码补充’。", style = MaterialTheme.typography.bodySmall)
+                Text("仍未知时先提醒；系统稍后补交号码，最多再发一次‘来电号码补充’。设置立即生效，无需重启应用；系统及推送网络仍可能产生延迟。", style = MaterialTheme.typography.bodySmall)
                 val channelName = if (selectedId == null) "全部通道" else channels.find { it.id == selectedId }?.name ?: "原通道已删除，请重新选择"
                 OutlinedButton(onClick = { showChannels = true }) { Text("推送通道：$channelName") }
                 if (channels.isEmpty()) Text("请先在通道页添加 Webhook / Bark 通道。", color = MaterialTheme.colorScheme.error)
