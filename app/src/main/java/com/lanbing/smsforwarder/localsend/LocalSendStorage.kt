@@ -117,6 +117,14 @@ class LocalSendStorage(private val context: Context) {
         else -> throw IOException("没有文件内容")
     }
     fun availableBytes(): Long = StatFs(context.filesDir.absolutePath).availableBytes
+    fun deleteReceived(uri: Uri): Boolean {
+        require(uri.scheme == "content")
+        if (uri.authority == context.packageName + ".localsend.files") {
+            require(uri.pathSegments.firstOrNull() == "received") { "只能删除已接收文件" }
+        }
+        return if (DocumentsContract.isDocumentUri(context, uri)) DocumentsContract.deleteDocument(resolver, uri)
+        else (resolver.delete(uri, null, null) > 0).also { if (it) ReceivedDocumentsProvider.notifyChanged(context) }
+    }
     private fun copyWithSpaceCheck(input: InputStream, output: OutputStream) {
         val bytes = ByteArray(64 * 1024)
         var nextCheck = 0L
@@ -156,6 +164,7 @@ class LocalSendStorage(private val context: Context) {
                 return SharedResult(name = file.name, mime = file.mime, size = file.size, uri = uri)
             } catch (_: Exception) { note = "指定目录无法写入，已保存在应用内，可重新导出" }
         }
+        ReceivedDocumentsProvider.notifyChanged(context)
         return SharedResult(name = file.name, mime = file.mime, size = file.size,
             uri = FileProvider.getUriForFile(context, context.packageName + ".localsend.files", completed), note = note)
     }

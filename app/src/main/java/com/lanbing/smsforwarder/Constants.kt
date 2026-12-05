@@ -87,6 +87,7 @@ object Constants {
     const val PREF_SIGNAL_LAST_TIME = "signal_last_time"
     const val PREF_SIGNAL_STATUS = "signal_status"
     const val PREF_CALL_REMINDER_ENABLED = "call_reminder_enabled"
+    const val PREF_CALL_FAST_REMINDER_ENABLED = "call_fast_reminder_enabled"
     const val PREF_MISSED_CALL_REMINDER_ENABLED = "missed_call_reminder_enabled"
     const val PREF_CALL_REMINDER_CHANNEL_ID = "call_reminder_channel_id"
     // Diagnostic state, not exported as configuration.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <queries>
+        <provider android:authorities="com.lanbing.smsforwarder.bark.preview.localsend.documents" />
+    </queries>
+    <application>
+        <activity android:name="com.lanbing.smsforwarder.ReceivedPdfTestViewerActivity" android:exported="true" android:label="iForwarder PDF 验证查看器">
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:scheme="content" android:mimeType="application/pdf" />
+            </intent-filter>
+        </activity>
+    </application>
+</manifest>

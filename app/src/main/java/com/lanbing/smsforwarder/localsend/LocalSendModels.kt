@@ -53,6 +53,8 @@ data class LocalSendState(
     val peers: List<LocalPeer> = emptyList(), val selected: List<ShareItem> = emptyList(),
     val incoming: IncomingOffer? = null, val progress: TransferProgress? = null,
     val results: List<SharedResult> = emptyList(), val history: List<TransferEntry> = emptyList(),
+    val hiddenReceivedUris: Set<String> = emptySet(), val deletedReceivedUris: Set<String> = emptySet(),
+    val deletingReceivedUris: Set<String> = emptySet(),
     val busy: Boolean = false, val error: String? = null,
     val destination: String = "应用内接收文件夹", val gallery: Boolean = true,
     val destinationConfigured: Boolean = false,

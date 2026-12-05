@@ -2,7 +2,11 @@ package com.lanbing.smsforwarder.utils
 
 /** Framework-free delivery policy, keyed by call identity and alert type. */
 data class CallDelivery(val routed: RoutedCallAlert, val numberSupplement: Boolean = false)
-class CallAlertDeliveryQueue(private val waitMillis: Long = 3_000L, private val supplementMillis: Long = 30_000L) {
+class CallAlertDeliveryQueue(private val waitMillis: Long = FAST_WAIT_MILLIS, private val supplementMillis: Long = 30_000L) {
+    companion object {
+        const val FAST_WAIT_MILLIS = 300L
+        const val FULL_NUMBER_WAIT_MILLIS = 3_000L
+    }
     private data class Key(val token: Long, val kind: CallAlertKind)
     private data class Pending(val routed: RoutedCallAlert, val deadline: Long)
     private data class Sent(val routed: RoutedCallAlert, val at: Long)
@@ -10,14 +14,15 @@ class CallAlertDeliveryQueue(private val waitMillis: Long = 3_000L, private val 
     private val sent = linkedMapOf<Key, Sent>()
     private val supplemented = mutableSetOf<Long>()
 
-    fun enqueue(routed: RoutedCallAlert, now: Long) {
+    fun enqueue(routed: RoutedCallAlert, now: Long, numberWaitMillis: Long = waitMillis) {
         val key = Key(routed.token, routed.alert.kind)
         if (key !in sent && key !in pending) {
             if (pending.size >= 64) pending.remove(pending.keys.first())
-            pending[key] = Pending(routed, now + if (routed.alert.number.isBlank()) waitMillis else 0L)
+            pending[key] = Pending(routed, now + if (routed.alert.number.isBlank()) numberWaitMillis.coerceAtLeast(0L) else 0L)
         }
     }
     fun hasPending() = pending.isNotEmpty()
+    fun nextDelay(now: Long): Long? = pending.values.minOfOrNull { (it.deadline - now).coerceAtLeast(0L) }
     fun poll(now: Long, latest: (Long) -> RoutedCallAlert?): List<CallDelivery> {
         val result = mutableListOf<CallDelivery>()
         val iterator = pending.iterator()

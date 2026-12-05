@@ -11,6 +11,8 @@
     <!-- 必要权限 -->
     <uses-permission android:name="android.permission.RECEIVE_SMS" />
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- Only used after tapping Install on a received APK; Android confirms each installation. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only requested when the user taps Scan to connect; scanning stays on-device. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
@@ -54,6 +56,16 @@
             android:exported="false" android:hardwareAccelerated="true"
             android:screenOrientation="fullSensor" android:theme="@style/zxing_CaptureTheme" />
 
+        <provider
+            android:name=".localsend.ReceivedDocumentsProvider"
+            android:authorities="${applicationId}.localsend.documents"
+            android:exported="true"
+            android:grantUriPermissions="true"
+            android:permission="android.permission.MANAGE_DOCUMENTS">
+            <intent-filter>
+                <action android:name="android.content.action.DOCUMENTS_PROVIDER" />
+            </intent-filter>
+        </provider>
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.localsend.files"

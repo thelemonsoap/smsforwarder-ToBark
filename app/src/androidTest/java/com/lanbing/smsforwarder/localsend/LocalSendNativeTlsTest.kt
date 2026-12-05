@@ -72,7 +72,32 @@ class LocalSendNativeTlsTest {
             val restored = LocalSendManager(context)
             assertTrue(restored.state.value.destinationConfigured)
             assertEquals(manager.state.value.destination, restored.state.value.destination)
-            android.provider.DocumentsContract.deleteDocument(context.contentResolver, savedUri)
+            val nonce = java.util.UUID.randomUUID().toString()
+            val viewed = java.util.concurrent.CountDownLatch(1)
+            val viewAction = context.packageName + ".NATIVE_DIRECTORY_VIEW"
+            val viewReceiver = object : android.content.BroadcastReceiver() {
+                override fun onReceive(context: Context, intent: Intent) {
+                    if (intent.getStringExtra("nonce") == nonce) viewed.countDown()
+                }
+            }
+            androidx.core.content.ContextCompat.registerReceiver(context, viewReceiver, android.content.IntentFilter(viewAction), androidx.core.content.ContextCompat.RECEIVER_EXPORTED)
+            try {
+                InstrumentationRegistry.getInstrumentation().runOnMainSync {
+                    context.startActivity(ReceivedDirectoryBrowser.viewIntent(context, selected).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                }
+                InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply {
+                    putString("directoryViewReady", nonce); putString("directoryViewFile", name)
+                })
+                assertTrue("System file manager did not open the selected folder", viewed.await(45, java.util.concurrent.TimeUnit.SECONDS))
+                InstrumentationRegistry.getInstrumentation().sendStatus(2, android.os.Bundle().apply { putBoolean("directoryViewVerified", true) })
+            } finally { context.unregisterReceiver(viewReceiver) }
+            kotlinx.coroutines.runBlocking { manager.deleteReceivedFile(saved).join() }
+            assertTrue(manager.state.value.deletedReceivedUris.contains(savedUri.toString()))
+            val children = android.provider.DocumentsContract.buildChildDocumentsUriUsingTree(selected, android.provider.DocumentsContract.getTreeDocumentId(selected))
+            val removedId = android.provider.DocumentsContract.getDocumentId(savedUri)
+            context.contentResolver.query(children, arrayOf(android.provider.DocumentsContract.Document.COLUMN_DOCUMENT_ID), null, null, null)!!.use { cursor ->
+                while (cursor.moveToNext()) assertNotEquals("The selected-directory file should have been deleted", removedId, cursor.getString(0))
+            }
         } finally { manager.stop(); executor.shutdownNow(); store.deleteEntry(alias) }
     }
     private fun testIdentity(alias: String, rawPadding: Boolean): LocalSendTls.Identity {
