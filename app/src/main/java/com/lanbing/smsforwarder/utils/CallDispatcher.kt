@@ -98,7 +98,7 @@ object CallDispatcher {
         deliveries.forEach { delivery ->
             val latest = delivery.routed
             val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(latest.alert.startedAtMillis))
-            val device = listOf(Build.MANUFACTURER, Build.MODEL).distinct().joinToString(" ")
+            val device = DeviceNameSettings.read(app)
             val text by lazy {
                 val contactName = if (prefs.getBoolean(Constants.PREF_CALL_FAST_REMINDER_ENABLED, true))
                     ContactNameResolver.resolveForCall(app, latest.alert.number)

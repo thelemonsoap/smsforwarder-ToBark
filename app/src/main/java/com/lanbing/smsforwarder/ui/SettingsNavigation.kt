@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 enum class SettingsSection(val title: String, val subtitle: String, val icon: ImageVector) {
     KEYWORDS("关键词规则", "规则匹配、过滤与目标通道", Icons.AutoMirrored.Outlined.Label),
     CHANNELS("推送通道", "Bark 地址、加密密钥与其他通道", Icons.Outlined.Cloud),
+    DEVICE("设备名称", "文件传输与全部提醒共用", Icons.Outlined.PhoneAndroid),
     LOCALSEND("局域网分享", "设备名称、PIN 与接收偏好", Icons.Outlined.Share),
     SMS("短信与过滤", "消息模板、发送者和内容名单", Icons.AutoMirrored.Outlined.Message),
     CALLS("来电与通讯录", "来电提醒、联系人姓名", Icons.Outlined.Phone),
@@ -47,7 +48,7 @@ fun SettingsHub(state: LazyListState, onOpen: (SettingsSection) -> Unit) {
         listOf(
             listOf(SettingsSection.KEYWORDS, SettingsSection.CHANNELS),
             listOf(SettingsSection.SMS, SettingsSection.TEMPLATES, SettingsSection.CALLS, SettingsSection.APPS, SettingsSection.BATTERY, SettingsSection.SIGNAL, SettingsSection.HOTSPOT),
-            listOf(SettingsSection.LOCALSEND),
+            listOf(SettingsSection.DEVICE, SettingsSection.LOCALSEND),
             listOf(SettingsSection.APPEARANCE, SettingsSection.PERMISSIONS),
             listOf(SettingsSection.TOOLS, SettingsSection.PRIVACY)
         ).forEachIndexed { index, sections ->

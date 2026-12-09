@@ -769,6 +769,7 @@ ChannelTab(
                                 pushTemplates = PushTemplates.readMap(prefs, Constants.PREF_PUSH_TEMPLATES),
                                 appNotificationTemplates = PushTemplates.readMap(prefs, Constants.PREF_APP_PUSH_TEMPLATES),
                                 contactNameEnabled = prefs.getBoolean(Constants.PREF_CONTACT_NAME_ENABLED, false),
+                                deviceName = com.lanbing.smsforwarder.utils.DeviceNameSettings.read(context),
                                 batteryStepReminderEnabled = prefs.getBoolean(Constants.PREF_BATTERY_STEP_ENABLED, false),
                                 batteryReminderEnabled = batteryReminderEnabled,
                                 lowBatteryReminderEnabled = lowBatteryReminderEnabled,
@@ -933,7 +934,7 @@ ChannelTab(
                                 testState = TestSendState.Sending
                                 // 后台线程发送
                                 kotlin.concurrent.thread {
-                                    val result = WebhookSender.sendTestMessage(url, testType, testName, testKey, encryptBark = testEncryption)
+                                    val result = WebhookSender.sendTestMessage(url, testType, testName, testKey, encryptBark = testEncryption, deviceName = com.lanbing.smsforwarder.utils.DeviceNameSettings.read(context))
                                     testState = if (result.success) {
                                         TestSendState.Success
                                     } else {
@@ -1061,7 +1062,8 @@ ChannelTab(
                                 receiverPhone = "138****8888",
                                 verificationCode = "123456",
                                 matchedKeyword = "流量",
-                                channelName = editChannelName.ifBlank { "我的通道" }
+                                channelName = editChannelName.ifBlank { "我的通道" },
+                                deviceName = com.lanbing.smsforwarder.utils.DeviceNameSettings.read(context)
                             )
                             if (editChannelTemplate.text.isBlank()) {
                                 "(使用默认格式)\n\n" + MessageTemplateRenderer.buildDefaultMessage(
@@ -1806,6 +1808,7 @@ ChannelTab(
                                 pushTemplates = PushTemplates.readMap(prefs, Constants.PREF_PUSH_TEMPLATES),
                                 appNotificationTemplates = PushTemplates.readMap(prefs, Constants.PREF_APP_PUSH_TEMPLATES),
                                 contactNameEnabled = prefs.getBoolean(Constants.PREF_CONTACT_NAME_ENABLED, false),
+                                deviceName = com.lanbing.smsforwarder.utils.DeviceNameSettings.read(context),
                                 batteryStepReminderEnabled = prefs.getBoolean(Constants.PREF_BATTERY_STEP_ENABLED, false),
                                 batteryReminderEnabled = batteryReminderEnabled,
                                 lowBatteryReminderEnabled = lowBatteryReminderEnabled,
@@ -2127,6 +2130,9 @@ fun ImportPreviewDialog(
                                 val highBatteryThreshold = config.optInt("highBatteryThreshold", 80)
 
                                 ImportPreviewItem(label = "转发通道", value = "${channels?.length() ?: 0} 个")
+                                if (config.has("deviceName") && !config.isNull("deviceName")) {
+                                    ImportPreviewItem(label = "设备名称", value = config.optString("deviceName"))
+                                }
                                 ImportPreviewItem(label = "转发规则", value = "${configs?.length() ?: 0} 条")
                                 ImportPreviewItem(label = "通讯录姓名", value = if (config.optBoolean("contactNameEnabled", false)) "已开启（需本机授权）" else "已关闭")
                                 ImportPreviewItem(label = "每10%电量提醒", value = if (config.optBoolean("batteryStepReminderEnabled", false)) "已开启" else "已关闭")
@@ -4217,6 +4223,7 @@ fun ChannelTab(
                     }
 
                     // 测试转发按钮
+                    val namingContext = LocalContext.current
                     var testState by remember { mutableStateOf<TestSendState>(TestSendState.Idle) }
                     OutlinedButton(
                         onClick = {
@@ -4227,7 +4234,7 @@ fun ChannelTab(
                             }
                             testState = TestSendState.Sending
                             kotlin.concurrent.thread {
-                                val result = WebhookSender.sendTestMessage(url, newChannelType, newChannelName.trim())
+                                val result = WebhookSender.sendTestMessage(url, newChannelType, newChannelName.trim(), deviceName = com.lanbing.smsforwarder.utils.DeviceNameSettings.read(namingContext))
                                 testState = if (result.success) {
                                     TestSendState.Success
                                 } else {
@@ -4379,6 +4386,9 @@ fun SettingsTab(
     ) {
         if (displayedSection == SettingsSection.TEMPLATES) {
             item { com.lanbing.smsforwarder.ui.PushTemplateSettings(globalMessageTemplate, onSaveGlobalTemplate) }
+        }
+        if (displayedSection == SettingsSection.DEVICE) {
+            item { com.lanbing.smsforwarder.ui.DeviceNameCard() }
         }
         if (displayedSection == SettingsSection.APPEARANCE) {
             item { GlassAppearanceCard() }
@@ -4890,7 +4900,8 @@ fun SettingsTab(
                                     receiverPhone = "138****8888",
                                     verificationCode = "123456",
                                     matchedKeyword = "验证码",
-                                    channelName = "默认通道"
+                                    channelName = "默认通道",
+                                    deviceName = com.lanbing.smsforwarder.ui.rememberDeviceName()
                                 )
                                 Text(
                                     text = MessageTemplateRenderer.render(editTemplate.text, previewParams),

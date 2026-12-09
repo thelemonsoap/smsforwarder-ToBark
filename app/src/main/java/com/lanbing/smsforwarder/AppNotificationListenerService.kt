@@ -142,7 +142,7 @@ class AppNotificationListenerService : NotificationListenerService() {
     private fun forward(notification: AppNotification) {
         if (closed || !NotificationSettings.isAccessGranted(this) || !acceptsNotification(notification, currentOptions())) return
         val time = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date(notification.postedAt))
-        val device = listOf(Build.MANUFACTURER, Build.MODEL).distinct().joinToString(" ")
+        val device = com.lanbing.smsforwarder.utils.DeviceNameSettings.read(this)
         val message = PushMessageFactory.app(notification, time, device)
         targetChannels().forEach { channel ->
             if (closed || !NotificationSettings.forwardingEnabled(prefs)) return

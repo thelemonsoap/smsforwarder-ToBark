@@ -53,5 +53,6 @@ data class ExportConfig(
     val appNotificationSkipOngoing: Boolean = true,
     val contactNameEnabled: Boolean = false,
     val pushTemplates: Map<String, String> = emptyMap(),
-    val appNotificationTemplates: Map<String, String> = emptyMap()
+    val appNotificationTemplates: Map<String, String> = emptyMap(),
+    val deviceName: String? = null
 )

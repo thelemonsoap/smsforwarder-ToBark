@@ -9,6 +9,7 @@ import com.lanbing.smsforwarder.widget.SentMessageStore
 class ForwarderApplication : Application() {
     override fun onCreate() {
         super.onCreate()
+        com.lanbing.smsforwarder.utils.DeviceNameSettings.read(this)
         if (SentMessageStore.migrateLegacySnapshot(this)) {
             com.lanbing.smsforwarder.widget.ServiceStatusWidget.updateAll(this, force = true)
         }

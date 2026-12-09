@@ -17,16 +17,16 @@ enum class PushTemplateKind(val id: String, val title: String, val group: String
     SMS("sms", "短信", "短信", "{{Content}}"),
     CALL_INCOMING("call_incoming", "来电", "电话", "【来电提醒】\n来电人：{{Caller}}\n来电时间：{{Time}}\n接收卡：{{Sim}}\n设备：{{Device}}"),
     CALL_MISSED("call_missed", "未接／拒接", "电话", "【未接／拒接提醒】\n来电人：{{Caller}}\n来电时间：{{Time}}\n接收卡：{{Sim}}\n设备：{{Device}}"),
-    CALL_SUPPLEMENT("call_supplement", "来电号码补充", "电话", "【来电信息补充】\n来电人：{{Caller}}\n来电时间：{{Time}}\n接收卡：{{Sim}}\n系统稍后提供了此次来电号码，并非新来电。"),
+    CALL_SUPPLEMENT("call_supplement", "来电号码补充", "电话", "【来电信息补充】\n来电人：{{Caller}}\n来电时间：{{Time}}\n接收卡：{{Sim}}\n系统稍后提供了此次来电号码，并非新来电。\n设备：{{Device}}"),
     APP_NOTIFICATION("app_notification", "应用通知", "应用", "【应用通知】{{AppName}}\n标题：{{Title}}\n内容：{{Content}}\n通知时间：{{Time}}\n设备：{{Device}}"),
-    BATTERY_LOW("battery_low", "低电量", "电量与充电", "【电量提醒】当前电量：{{BatteryLevel}}%，电量较低，请及时充电\n设备：{{PhoneInfo}}"),
-    BATTERY_HIGH("battery_high", "高电量", "电量与充电", "【电量提醒】当前电量：{{BatteryLevel}}%，电量充足\n设备：{{PhoneInfo}}"),
-    BATTERY_STEP_UP("battery_step_up", "每10%：电量上升", "电量与充电", "【电量提醒】当前电量：{{BatteryLevel}}%，{{ChargingState}}，电量{{BatteryChange}}\n{{ThresholdNote}}\n设备：{{PhoneInfo}}"),
-    BATTERY_STEP_DOWN("battery_step_down", "每10%：电量下降", "电量与充电", "【电量提醒】当前电量：{{BatteryLevel}}%，{{ChargingState}}，电量{{BatteryChange}}\n{{ThresholdNote}}\n设备：{{PhoneInfo}}"),
-    CHARGING_START("charging_start", "开始充电", "电量与充电", "【充电提醒】设备已开始{{ChargeType}}，当前电量：{{BatteryLevel}}%\n设备：{{PhoneInfo}}"),
-    CHARGING_STOP("charging_stop", "结束充电", "电量与充电", "【充电提醒】设备已结束充电，当前电量：{{BatteryLevel}}%\n设备：{{PhoneInfo}}"),
-    SIGNAL_LTE("signal_lte", "使用 LTE", "信号", "【信号提醒】现在使用{{Signal}}\n数据卡：{{Sim}}"),
-    SIGNAL_5G("signal_5g", "使用 5G", "信号", "【信号提醒】现在使用{{Signal}}\n数据卡：{{Sim}}"),
+    BATTERY_LOW("battery_low", "低电量", "电量与充电", "【电量提醒】当前电量：{{BatteryLevel}}%，电量较低，请及时充电\n设备：{{Device}}"),
+    BATTERY_HIGH("battery_high", "高电量", "电量与充电", "【电量提醒】当前电量：{{BatteryLevel}}%，电量充足\n设备：{{Device}}"),
+    BATTERY_STEP_UP("battery_step_up", "每10%：电量上升", "电量与充电", "【电量提醒】当前电量：{{BatteryLevel}}%，{{ChargingState}}，电量{{BatteryChange}}\n{{ThresholdNote}}\n设备：{{Device}}"),
+    BATTERY_STEP_DOWN("battery_step_down", "每10%：电量下降", "电量与充电", "【电量提醒】当前电量：{{BatteryLevel}}%，{{ChargingState}}，电量{{BatteryChange}}\n{{ThresholdNote}}\n设备：{{Device}}"),
+    CHARGING_START("charging_start", "开始充电", "电量与充电", "【充电提醒】设备已开始{{ChargeType}}，当前电量：{{BatteryLevel}}%\n设备：{{Device}}"),
+    CHARGING_STOP("charging_stop", "结束充电", "电量与充电", "【充电提醒】设备已结束充电，当前电量：{{BatteryLevel}}%\n设备：{{Device}}"),
+    SIGNAL_LTE("signal_lte", "使用 LTE", "信号", "【信号提醒】现在使用{{Signal}}\n数据卡：{{Sim}}\n设备：{{Device}}"),
+    SIGNAL_5G("signal_5g", "使用 5G", "信号", "【信号提醒】现在使用{{Signal}}\n数据卡：{{Sim}}\n设备：{{Device}}"),
     HOTSPOT_ENABLED("hotspot_enabled", "Wi-Fi 热点开启", "热点", "【Wi-Fi 热点已开启】{{HotspotNameLine}}{{PasswordLine}}\n设备：{{Device}}")
 }
 
@@ -90,13 +90,18 @@ object PushTemplates {
                 "BatteryChange" to "变化说明", "ChargingState" to "充电状态（充电中／使用）", "ChargeType" to "充电类型", "ThresholdNote" to "同时触发的阈值提示", "PhoneInfo" to "本机SIM信息", "Sim" to "本机SIM信息别名（同PhoneInfo）", "Content" to "原提醒正文")
         }
         return specific + vars("Time" to "事件时间", "Channel" to "通道名称") +
-            if (kind == PushTemplateKind.SMS) emptyList() else vars("Device" to "设备型号", "DefaultMessage" to "完整默认消息")
+            vars("Device" to "统一设备名称") + if (kind == PushTemplateKind.SMS) emptyList() else vars("DefaultMessage" to "完整默认消息")
     }
 }
 
-data class PushMessage(val kind: PushTemplateKind, val defaultMessage: String, val values: Map<String, String>, val appPackage: String? = null) {
+data class PushMessage(val kind: PushTemplateKind, val defaultMessage: String, val values: Map<String, String>, val appPackage: String? = null,
+    val defaultForDevice: ((String) -> String)? = null, val contentFromDefault: Boolean = false) {
     fun render(prefs: SharedPreferences, channelName: String): String {
-        val result = PushTemplates.render(PushTemplates.effective(prefs, kind, appPackage), values + ("Channel" to channelName), defaultMessage)
+        val device = DeviceNameSettings.configured(prefs) ?: values["Device"].orEmpty()
+        val body = defaultForDevice?.invoke(device) ?: defaultMessage
+        val variables = values + mapOf("Channel" to channelName, "Device" to device) +
+            if (contentFromDefault) mapOf("Content" to body) else emptyMap()
+        val result = PushTemplates.render(PushTemplates.effective(prefs, kind, appPackage), variables, body)
         return if (kind == PushTemplateKind.APP_NOTIFICATION) truncateUtf8(result, 3_000) else result
     }
 }
@@ -118,42 +123,47 @@ object PushMessageFactory {
         mapOf("Content" to content, "Time" to time, "Device" to device, "Sim" to sim)
     fun call(alert: CallAlert, time: String, device: String, sim: String, contactName: String?, supplement: Boolean): PushMessage {
         val kind = if (supplement) PushTemplateKind.CALL_SUPPLEMENT else if (alert.kind == CallAlertKind.INCOMING) PushTemplateKind.CALL_INCOMING else PushTemplateKind.CALL_MISSED
-        val message = if (supplement) formatCallNumberSupplement(alert, time, sim, contactName) else formatCallAlert(alert, time, device, sim, contactName)
+        val body = { name: String -> if (supplement) formatCallNumberSupplement(alert, time, sim, contactName) + "\n设备：$name" else formatCallAlert(alert, time, name, sim, contactName) }
+        val message = body(device)
         val caller = ContactIdentity.label(alert.number, contactName)
-        return PushMessage(kind, message, common(message,time,device,sim) + mapOf("Caller" to caller,"Sender" to caller,"ContactName" to ContactIdentity.cleanName(contactName).orEmpty()))
+        return PushMessage(kind, message, common(message,time,device,sim) + mapOf("Caller" to caller,"Sender" to caller,"ContactName" to ContactIdentity.cleanName(contactName).orEmpty()), defaultForDevice = body, contentFromDefault = true)
     }
     fun app(notification: AppNotification, time: String, device: String): PushMessage = PushMessage(
         PushTemplateKind.APP_NOTIFICATION, formatAppNotification(notification,time,device),
-        common(notification.text,time,device) + mapOf("AppName" to notification.appName.ifBlank { notification.packageName }, "Title" to notification.title,"PackageName" to notification.packageName), notification.packageName)
+        common(notification.text,time,device) + mapOf("AppName" to notification.appName.ifBlank { notification.packageName }, "Title" to notification.title,"PackageName" to notification.packageName), notification.packageName,
+        defaultForDevice = { name -> formatAppNotification(notification, time, name) })
     fun signal(signal: MobileSignal, sim: String, time: String = now(), device: String = device()): PushMessage = PushMessage(
         if (signal == MobileSignal.LTE) PushTemplateKind.SIGNAL_LTE else PushTemplateKind.SIGNAL_5G,
-        formatSignalAlert(signal,sim), common(formatSignalAlert(signal,sim),time,device,sim) + ("Signal" to signal.label))
+        formatSignalAlert(signal,sim) + "\n设备：$device", common(formatSignalAlert(signal,sim),time,device,sim) + ("Signal" to signal.label),
+        defaultForDevice = { name -> formatSignalAlert(signal, sim) + "\n设备：$name" }, contentFromDefault = true)
     fun hotspot(name: String, password: String?, time: String = now(), device: String = device()): PushMessage {
         val passwordLine = password?.takeIf { it.isNotEmpty() }?.let { "\n密码：$it" }.orEmpty()
         val nameLine = name.takeIf { it.isNotBlank() }?.let { "\n热点：$it" }.orEmpty()
-        val message = "【Wi-Fi 热点已开启】$nameLine$passwordLine\n设备：$device"
+        val body = { name: String -> "【Wi-Fi 热点已开启】$nameLine$passwordLine\n设备：$name" }
+        val message = body(device)
         return PushMessage(PushTemplateKind.HOTSPOT_ENABLED, message, mapOf("Content" to message, "Time" to time, "Device" to device,
-            "HotspotName" to name, "HotspotNameLine" to nameLine, "HotspotPassword" to password.orEmpty(), "PasswordLine" to passwordLine))
+            "HotspotName" to name, "HotspotNameLine" to nameLine, "HotspotPassword" to password.orEmpty(), "PasswordLine" to passwordLine), defaultForDevice = body, contentFromDefault = true)
     }
     fun battery(kind: PushTemplateKind, message: String, percent: Int, charging: Boolean, phoneInfo: String,
                 threshold: Int? = null, step: BatteryStep? = null, chargeType: String = "", thresholdNote: String = "",
                 time: String = now(), device: String = device()): PushMessage {
         val change = step?.let { (if (it.ascending) "上升" else "下降") + (if (percent == it.threshold) "至${it.threshold}%" else "经过${it.threshold}%档位") }.orEmpty()
-        return PushMessage(kind,message,common(message,time,device,phoneInfo) + mapOf(
+        val body = { name: String -> message.removeSuffix("\n设备：$phoneInfo") + "\n设备：$name" }
+        return PushMessage(kind,body(device),common(body(device),time,device,phoneInfo) + mapOf(
             "BatteryLevel" to percent.toString(), "Threshold" to (step?.threshold ?: threshold)?.toString().orEmpty(),
             "Direction" to step?.let { if (it.ascending) "上升" else "下降" }.orEmpty(), "BatteryChange" to change,
             "ChargingState" to if (charging) "充电中" else "使用", "ChargeType" to chargeType,
-            "ThresholdNote" to thresholdNote, "PhoneInfo" to phoneInfo))
+            "ThresholdNote" to thresholdNote, "PhoneInfo" to phoneInfo), defaultForDevice = body, contentFromDefault = true)
     }
     /** Fictional preview fixtures; never read a real SMS, caller or notification for the editor. */
-    fun example(kind: PushTemplateKind, appName: String = "微信"): PushMessage = when (kind) {
+    fun example(kind: PushTemplateKind, appName: String = "微信", device: String = "Samsung Galaxy"): PushMessage = when (kind) {
         PushTemplateKind.CALL_INCOMING, PushTemplateKind.CALL_MISSED, PushTemplateKind.CALL_SUPPLEMENT -> call(
             CallAlert(if (kind == PushTemplateKind.CALL_MISSED) CallAlertKind.MISSED else CallAlertKind.INCOMING,"13800000000",0),
-            "2026-11-04 12:30:00","Samsung Galaxy","SIM 1","张三",kind == PushTemplateKind.CALL_SUPPLEMENT)
-        PushTemplateKind.APP_NOTIFICATION -> app(AppNotification("preview","com.example.chat",appName,"张三","会议改到下午三点。",0),"2026-11-04 12:30:00","Samsung Galaxy")
-        PushTemplateKind.SIGNAL_LTE, PushTemplateKind.SIGNAL_5G -> signal(if (kind == PushTemplateKind.SIGNAL_LTE) MobileSignal.LTE else MobileSignal.FIVE_G,"SIM 1","2026-11-04 12:30:00","Samsung Galaxy")
-        PushTemplateKind.HOTSPOT_ENABLED -> hotspot("iForwarder 热点", "Example1234", "2026-12-01 12:30:00", "Samsung Galaxy")
-        PushTemplateKind.SMS -> PushMessage(kind,"会议验证码：123456",mapOf("Sender" to "张三","Content" to "会议验证码：123456","Code" to "123456","Sim" to "SIM 1","Keyword" to "验证码","Time" to "2026-11-04 12:30:00","Channel" to "Bark"))
+            "2026-11-04 12:30:00",device,"SIM 1","张三",kind == PushTemplateKind.CALL_SUPPLEMENT)
+        PushTemplateKind.APP_NOTIFICATION -> app(AppNotification("preview","com.example.chat",appName,"张三","会议改到下午三点。",0),"2026-11-04 12:30:00",device)
+        PushTemplateKind.SIGNAL_LTE, PushTemplateKind.SIGNAL_5G -> signal(if (kind == PushTemplateKind.SIGNAL_LTE) MobileSignal.LTE else MobileSignal.FIVE_G,"SIM 1","2026-11-04 12:30:00",device)
+        PushTemplateKind.HOTSPOT_ENABLED -> hotspot("iForwarder 热点", "Example1234", "2026-12-01 12:30:00", device)
+        PushTemplateKind.SMS -> PushMessage(kind,"会议验证码：123456",mapOf("Sender" to "张三","Content" to "会议验证码：123456","Code" to "123456","Sim" to "SIM 1","Keyword" to "验证码","Time" to "2026-11-04 12:30:00","Channel" to "Bark", "Device" to device))
         else -> {
             val percent=when(kind) { PushTemplateKind.BATTERY_LOW -> 20; PushTemplateKind.BATTERY_HIGH -> 90; else -> 50 }
             val charging=kind != PushTemplateKind.BATTERY_STEP_DOWN && kind != PushTemplateKind.CHARGING_STOP && kind != PushTemplateKind.BATTERY_LOW
@@ -166,7 +176,7 @@ object PushMessageFactory {
                 else -> formatBatteryStepReminder(50,step!!,charging,"SIM 1")
             }
             battery(kind,message,percent,charging,"SIM 1",if (kind == PushTemplateKind.BATTERY_HIGH) 90 else 20,step,
-                "USB充电",time="2026-11-04 12:30:00",device="Samsung Galaxy")
+                "USB充电",time="2026-11-04 12:30:00",device=device)
         }
     }
 }

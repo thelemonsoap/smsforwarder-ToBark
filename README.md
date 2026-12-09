@@ -1,4 +1,4 @@
-> v3.2.2：接收文件卡片平滑展开与收起，只显示最新接收的三个文件。长按可隐藏或确认删除；隐藏后不补入更早的文件。“查看全部”打开系统文件管理器，应用内接收目录也可浏览。
+> v3.2.3：统一设备名称。设置中修改一次后，LocalSend 发现与二维码、短信、来电、应用通知、电量、信号和热点提醒共用该名称；升级沿用原 LocalSend 名称，无需重启应用。热点实际 Wi-Fi 名称和 SIM 信息保持各自含义。
 
 > v3.0.1 安全升级（内部版本 28）：Bark 通道默认采用 AES-256-GCM 端到端加密，加密模式缺少密钥时停止发送。v3.2.0 起可在每个通道中主动确认风险后关闭加密。升级前请阅读 [配置与升级说明](V3_UPGRADE_GUIDE.txt)。加密模式下 Android 与 iPhone Bark 必须配置同一密钥；系统备份已禁用。企业机器人通道不具备此加密。
 
@@ -6,15 +6,19 @@
 
 基于 [SmsForwarder.cn / smsforwarder](https://github.com/Lucian-Wang/smsforwarder) 修改的非官方 Android 开源增强分支，修改基础为 v2.9.8，由 [thelemonsoap](https://github.com/thelemonsoap) 维护。原项目曾使用 `huahaotech/smsforwarder.cn` 地址，GitHub 当前 Fork 关联以上方上游仓库为准。
 
-**当前版本：3.2.2-bark.37，内部版本号 versionCode：37，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通，并在 Android 16 系统虚拟设备验证原生 TLS、页内重试与系统保存目录授权；你的 Android 17 手机及 iPhone 仍需安装后实测。**
+**当前版本：3.2.3-bark.38，内部版本号 versionCode：38，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通，并在 Android 16 系统虚拟设备验证原生 TLS、页内重试与系统保存目录授权；你的 Android 17 手机及 iPhone 仍需安装后实测。**
 
-[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.2.2-bark.37.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [热点提醒](HOTSPOT_GUIDE.md) · [加密与密钥传输](BARK_ENCRYPTION_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
+[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.2.3-bark.38.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [热点提醒](HOTSPOT_GUIDE.md) · [加密与密钥传输](BARK_ENCRYPTION_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
 
 ## 页面介绍
 
 以下为原生 Compose 页面在本机测试中的渲染，使用示例数据，不代表真机实拍。首页展示本版 iForwarder 名称；传输页保留 LocalSend 标题和既有风格。
 
 <img src="docs/images/v3.1.4-home.png" width="270" alt="iForwarder 首页：统一字体的名称与转发状态">
+
+<img src="docs/images/v3.2.3-device-name.png" width="270" alt="统一设备名称：文件传输与全部提醒共用，保存后立即生效">
+
+设备名称图来自 Android 16 系统虚拟设备，使用示例名称。设置 → 设备名称修改一次后，LocalSend 与全部提醒同步生效，无需重启。
 
 <img src="docs/images/v3.1.3-send.png" width="270" alt="LocalSend 发送：四类内容、扫码连接与手动连接"> <img src="docs/images/v3.1.3-receive.png" width="270" alt="LocalSend 接收：接收开关、二维码与保存位置"> <img src="docs/images/v3.1.3-receive-qr.png" width="270" alt="接收二维码：本机地址、证书指纹与适用范围">
 
@@ -45,7 +49,8 @@
 - 模板变量菜单默认收起，展开后可查看该类模板支持的全部变量，并点击插入。
 - Wi-Fi 热点成功开启时提醒一次；名称和密码可不填，设置中可随时补充。密码默认不附带，支持指定通道和自定义模板。
 - Bark 默认推荐端到端加密，可按通道确认风险后关闭；通道内提供生成密钥、通过 LocalSend 发送给接收设备及测试解密的步骤。
-- 支持联系人姓名匹配、关键词和内容过滤、验证码提取、配置导入导出。
+- 设置 → 设备名称：文件传输与全部提醒共用同一名称，传输页快捷改名也同步更新。旧版 LocalSend 名称自动沿用；模板使用 `{{Device}}` 或 `{device}` 显示名称，SIM 信息与实际 Wi-Fi 名称单独保留。
+- 支持联系人姓名匹配、关键词和内容过滤、验证码提取、配置导入导出；新备份包含设备名称，旧备份缺少此字段时保留本机名称。
 - 电量按 10% 阶段提醒，未充电状态显示为“使用”。移动信号使用 5 分钟波动过滤，通话期间及结束后 30 秒保持信号提醒静默，连接 Wi-Fi 时暂停 LTE／5G 检测。
 - 纯黑界面、设置二级菜单、底部 dock 滑块、统一圆角；真实背景模糊限顶栏与 dock 内。
 - 半透明黑色桌面小组件，按发送成功与服务状态事件更新，无定时刷新；磨砂采用静态纹理，不包含壁纸实时模糊。
@@ -71,11 +76,11 @@
 使用 JDK 17、仓库自带的 Gradle Wrapper 8.4，以及 Android SDK 34。版本集中在根目录 `gradle.properties`：
 
 ```properties
-barkVersionName=3.2.2
-barkVersionCode=37
+barkVersionName=3.2.3
+barkVersionCode=38
 ```
 
-以上配置生成 3.2.2-bark.37。后续版本的内部编号必须大于 37；这个编号同时用于 Bark 后缀和 Android 内部版本号。
+以上配置生成 3.2.3-bark.38。后续版本的内部编号必须大于 38；这个编号同时用于 Bark 后缀和 Android 内部版本号。
 
 本机恢复自己保存的原签名备份后运行：
 
