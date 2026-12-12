@@ -537,7 +537,7 @@ class LocalSendManager internal constructor(
         val json = JSONArray()
         _state.value.history.forEach { entry ->
             val results = JSONArray()
-            entry.results.filter { it.uri != null }.take(200).forEach { file -> results.put(JSONObject().put("id", file.id).put("name", file.name).put("size", file.size).put("mime", file.mime).put("uri", file.uri.toString()).put("note", file.note)) }
+            entry.results.filter { it.uri != null }.take(200).forEach { file -> results.put(JSONObject().put("id", file.id).put("name", file.name).put("size", file.size).put("mime", file.mime).put("uri", file.uri.toString()).put("note", file.note).put("receivedAt", file.receivedAt)) }
             json.put(JSONObject().put("id", entry.id).put("incoming", entry.incoming).put("peer", entry.peer).put("names", JSONArray(entry.names.take(200))).put("bytes", entry.bytes).put("status", entry.status).put("time", entry.time).put("results", results))
         }
         prefs.edit().putString("history", json.toString()).apply()
@@ -550,7 +550,7 @@ class LocalSendManager internal constructor(
             val entries = (0 until minOf(array.length(), 50)).map { i ->
                 val o = array.getJSONObject(i); val names = o.getJSONArray("names"); val files = o.optJSONArray("results") ?: JSONArray()
                 TransferEntry(o.getString("id"), o.getBoolean("incoming"), o.getString("peer"), (0 until names.length()).map(names::getString), o.getLong("bytes"), o.getString("status"), o.getLong("time"),
-                    (0 until files.length()).map { j -> val f = files.getJSONObject(j); SharedResult(f.getString("id"), f.getString("name"), f.getString("mime"), f.getLong("size"), Uri.parse(f.getString("uri")), note = f.optString("note")) })
+                    (0 until files.length()).map { j -> val f = files.getJSONObject(j); SharedResult(f.getString("id"), f.getString("name"), f.getString("mime"), f.getLong("size"), Uri.parse(f.getString("uri")), note = f.optString("note"), receivedAt = f.optLong("receivedAt", o.getLong("time"))) })
             }
             patch { it.copy(history = entries) }
             pruneReceivedFileFlags()

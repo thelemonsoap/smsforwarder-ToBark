@@ -69,11 +69,20 @@ class LocalSendOfficialInteropTest {
             File(folder, "照片").mkdirs()
             File(folder, "照片/original.jpg").writeBytes(bytes)
             File(folder, "说明.txt").writeText("保持文件夹结构")
+            val beforeReceiving = System.currentTimeMillis()
             send(folder.path)
             val results = manager.state.value.results
             assertEquals(setOf("旅行/照片/original.jpg", "旅行/说明.txt"), results.map { it.name }.toSet())
             assertArrayEquals(bytes, context.contentResolver.openInputStream(results.first { it.name.endsWith(".jpg") }.uri!!)!!.use { it.readBytes() })
             assertTrue(manager.state.value.history.take(2).all { it.status == "已完成" })
+            assertTrue(results.all { it.receivedAt in beforeReceiving..System.currentTimeMillis() })
+            waitFor("Per-file receive times were not saved") {
+                val saved = org.json.JSONArray(context.getSharedPreferences("localsend_preferences_v1", Context.MODE_PRIVATE).getString("history", "[]"))
+                    .optJSONObject(0)?.optJSONArray("results")
+                saved != null && saved.length() == results.size && (0 until saved.length()).all { saved.getJSONObject(it).has("receivedAt") }
+            }
+            val restored = LocalSendManager(context).state.value.history.first().results
+            assertEquals(results.associate { it.uri to it.receivedAt }, restored.associate { it.uri to it.receivedAt })
         } finally { processes.filter { it.isAlive }.forEach { it.destroyForcibly() }; manager.stop() }
     }
 

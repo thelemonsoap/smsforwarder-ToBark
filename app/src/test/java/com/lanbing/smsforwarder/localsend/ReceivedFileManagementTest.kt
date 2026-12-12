@@ -34,10 +34,12 @@ class ReceivedFileManagementTest {
     @Test fun hidingPersistsWithoutDeletingAFileOrBackfillingTheRecentWindow() {
         val manager = LocalSendManager(context)
         val recent = recentReceivedFileSlots(manager.state.value)
+        assertTrue("Old files use their saved transfer time", recent.all { it.receivedAt == 100L })
         manager.hideReceivedFile(recent[1])
         assertEquals(listOf("4.txt", "2.txt"), visibleRecentReceivedFiles(manager.state.value).map { it.name })
         assertTrue(files[3].exists())
         assertEquals(listOf("4.txt", "2.txt"), visibleRecentReceivedFiles(LocalSendManager(context).state.value).map { it.name })
+        assertTrue(recentReceivedFileSlots(LocalSendManager(context).state.value).all { it.receivedAt == 100L })
     }
     @Test fun deletingRemovesTheActualFileAndKeepsItsSlotAcrossReopening() = runBlocking {
         val manager = LocalSendManager(context)

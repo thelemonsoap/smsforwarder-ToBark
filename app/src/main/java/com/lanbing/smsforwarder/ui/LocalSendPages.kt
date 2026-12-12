@@ -401,6 +401,7 @@ private fun mediaIcon(mime: String): ImageVector = when {
                             Icon(if (ReceivedFileOpener.isApk(result)) Icons.Outlined.Android else mediaIcon(ReceivedFileOpener.mime(result)), null, Modifier.size(26.dp))
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                 Text(result.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text("接收于 ${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(result.receivedAt))}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(result.note.ifBlank { shareSize(result.size) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                             TextButton(enabled = !busy, onClick = { onOpen(result) }) { Text(if (busy) "删除中" else if (ReceivedFileOpener.isApk(result)) "安装" else "打开") }

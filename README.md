@@ -1,4 +1,4 @@
-> v3.2.3：统一设备名称。设置中修改一次后，LocalSend 发现与二维码、短信、来电、应用通知、电量、信号和热点提醒共用该名称；升级沿用原 LocalSend 名称，无需重启应用。热点实际 Wi-Fi 名称和 SIM 信息保持各自含义。
+> v3.2.4：最近三个接收文件在文件名下显示接收日期与时间，使用同一字体的小字辅助样式；新文件记录保存完成时间，旧文件沿用已有接收记录时间，重新进入后保留。统一设备名称及原有收发功能继续保留。
 
 > v3.0.1 安全升级（内部版本 28）：Bark 通道默认采用 AES-256-GCM 端到端加密，加密模式缺少密钥时停止发送。v3.2.0 起可在每个通道中主动确认风险后关闭加密。升级前请阅读 [配置与升级说明](V3_UPGRADE_GUIDE.txt)。加密模式下 Android 与 iPhone Bark 必须配置同一密钥；系统备份已禁用。企业机器人通道不具备此加密。
 
@@ -6,9 +6,9 @@
 
 基于 [SmsForwarder.cn / smsforwarder](https://github.com/Lucian-Wang/smsforwarder) 修改的非官方 Android 开源增强分支，修改基础为 v2.9.8，由 [thelemonsoap](https://github.com/thelemonsoap) 维护。原项目曾使用 `huahaotech/smsforwarder.cn` 地址，GitHub 当前 Fork 关联以上方上游仓库为准。
 
-**当前版本：3.2.3-bark.38，内部版本号 versionCode：38，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通，并在 Android 16 系统虚拟设备验证原生 TLS、页内重试与系统保存目录授权；你的 Android 17 手机及 iPhone 仍需安装后实测。**
+**当前版本：3.2.4-bark.39，内部版本号 versionCode：39，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通，并在 Android 16 系统虚拟设备验证原生 TLS、页内重试与系统保存目录授权；你的 Android 17 手机及 iPhone 仍需安装后实测。**
 
-[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.2.3-bark.38.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [热点提醒](HOTSPOT_GUIDE.md) · [加密与密钥传输](BARK_ENCRYPTION_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
+[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.2.4-bark.39.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [热点提醒](HOTSPOT_GUIDE.md) · [加密与密钥传输](BARK_ENCRYPTION_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
 
 ## 页面介绍
 
@@ -22,7 +22,7 @@
 
 <img src="docs/images/v3.1.3-send.png" width="270" alt="LocalSend 发送：四类内容、扫码连接与手动连接"> <img src="docs/images/v3.1.3-receive.png" width="270" alt="LocalSend 接收：接收开关、二维码与保存位置"> <img src="docs/images/v3.1.3-receive-qr.png" width="270" alt="接收二维码：本机地址、证书指纹与适用范围">
 
-<img src="docs/images/v3.2.2-received-files.png" width="270" alt="最近三个接收文件：点击打开、长按隐藏删除、查看全部"> <img src="docs/images/v3.2.2-hidden-file.png" width="270" alt="隐藏一个后只显示两个，不补入更早的文件">
+<img src="docs/images/v3.2.4-received-time.png" width="270" alt="最近三个接收文件：文件名下的小字接收时间、直接打开和查看全部"> <img src="docs/images/v3.2.2-hidden-file.png" width="270" alt="隐藏一个后只显示两个，不补入更早的文件">
 
 接收文件图来自 Android 16 系统虚拟设备，使用测试 APK 和示例 PDF；点“安装”后由系统确认，不会自动安装。
 
@@ -56,7 +56,7 @@
 - 半透明黑色桌面小组件，按发送成功与服务状态事件更新，无定时刷新；磨砂采用静态纹理，不包含壁纸实时模糊。
 - LocalSend 协议 v2：自动发现、手动 IP/端口及扫码连接、接收二维码、首次连接证书核对、记住设备、可选 PIN、进度、取消和重试未完成项目。
 - 首次收到文件时选择并记住保存目录，也可明确选择应用内接收文件夹；纯文本不弹目录提示。可在接收偏好中更换目录或另行开启保存到相册。
-- 接收页按完成顺序只取最近三个文件，再排除隐藏或已删除的项目，隐藏一个后只显示两个，不会补上更早的文件。卡片平滑展开与收起；长按可隐藏或确认删除实际文件。“查看全部”打开当前保存目录，应用内目录也可通过系统文件管理器浏览。
+- 接收页在文件名下用小字显示接收日期与时间；新文件记录保存完成时间，旧文件使用已有传输记录时间。按完成顺序只取最近三个文件，再排除隐藏或已删除的项目，隐藏一个后只显示两个，不会补上更早的文件。卡片平滑展开与收起；长按可隐藏或确认删除实际文件。“查看全部”打开当前保存目录，应用内目录也可通过系统文件管理器浏览。
 - 点击文件行或“打开”直接交给对应查看器，APK 显示“安装”并进入系统安装确认。首次安装 APK 时由用户按系统提示授权，不自动安装；没有对应查看器或文件已被移动时提示原因。
 - 媒体按钮直达系统相册多选照片和视频；音频有独立入口。横屏采用紧凑顶栏、收发切换和图文横排 dock。媒体保持原文件，文件夹保留相对层级；可选 ZIP 保留空目录。Android 系统分享菜单可将内容交给本应用发送。
 - 文本接收支持查看、复制、另存和再次分享。Bark 链接或标注的服务器与 Key 可确认导入，名称必填，含义不明的 Key 需要手动选择用途。
@@ -76,11 +76,11 @@
 使用 JDK 17、仓库自带的 Gradle Wrapper 8.4，以及 Android SDK 34。版本集中在根目录 `gradle.properties`：
 
 ```properties
-barkVersionName=3.2.3
-barkVersionCode=38
+barkVersionName=3.2.4
+barkVersionCode=39
 ```
 
-以上配置生成 3.2.3-bark.38。后续版本的内部编号必须大于 38；这个编号同时用于 Bark 后缀和 Android 内部版本号。
+以上配置生成 3.2.4-bark.39。后续版本的内部编号必须大于 39；这个编号同时用于 Bark 后缀和 Android 内部版本号。
 
 本机恢复自己保存的原签名备份后运行：
 
