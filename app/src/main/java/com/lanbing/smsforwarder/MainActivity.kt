@@ -695,8 +695,6 @@ ChannelTab(
                         onBatteryReminderEnabledChange = {
                             batteryReminderEnabled = it
                             prefs.edit().putBoolean(Constants.PREF_BATTERY_REMINDER_ENABLED, batteryReminderEnabled).apply()
-                            // 重置初始化标记，确保下次服务启动时正确初始化充电状态
-                            prefs.edit().remove("last_charging_state_initialized").apply()
                             if (batteryReminderEnabled) {
                                 LogStore.append(context, "已开启电量提醒")
                                 onStartService()
@@ -722,8 +720,6 @@ ChannelTab(
                         onChargingReminderEnabledChange = {
                             chargingReminderEnabled = it
                             prefs.edit().putBoolean(Constants.PREF_CHARGING_REMINDER_ENABLED, chargingReminderEnabled).apply()
-                            // 重置初始化标记，确保下次服务启动时正确初始化充电状态
-                            prefs.edit().remove("last_charging_state_initialized").apply()
                             if (chargingReminderEnabled) {
                                 LogStore.append(context, "已开启充电提醒")
                                 onStartService()
@@ -2127,7 +2123,7 @@ fun ImportPreviewDialog(
                                 val batteryReminder = config.optBoolean("batteryReminderEnabled", false)
                                 val chargingReminder = config.optBoolean("chargingReminderEnabled", false)
                                 val lowBatteryThreshold = config.optInt("lowBatteryThreshold", 20)
-                                val highBatteryThreshold = config.optInt("highBatteryThreshold", 80)
+                                val highBatteryThreshold = com.lanbing.smsforwarder.utils.BatteryReminderSettings.highThreshold(config.optInt("highBatteryThreshold", Constants.DEFAULT_HIGH_BATTERY_THRESHOLD))
 
                                 ImportPreviewItem(label = "转发通道", value = "${channels?.length() ?: 0} 个")
                                 if (config.has("deviceName") && !config.isNull("deviceName")) {
@@ -4576,14 +4572,14 @@ fun SettingsTab(
                                     Spacer(modifier = Modifier.width(12.dp))
                                     Slider(
                                         value = highBatteryThreshold.toFloat(),
-                                        onValueChange = { onHighBatteryThresholdChange(it.toInt()) },
+                                        onValueChange = { onHighBatteryThresholdChange(kotlin.math.round(it).toInt()) },
                                         valueRange = 50f..100f,
-                                        steps = 8,
+                                        steps = 9,
                                         modifier = Modifier.weight(1f)
                                     )
                                 }
                                 Text(
-                                    "当电量高于此阈值时提醒",
+                                    "当电量达到或超过此阈值时提醒",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -4613,7 +4609,7 @@ fun SettingsTab(
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                "设备开始或结束充电时发送提醒",
+                                "5分钟内的反复连接、断开合并处理，到时仅提醒最终状态变化",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )

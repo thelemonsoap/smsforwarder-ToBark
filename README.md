@@ -1,4 +1,4 @@
-> v3.2.4：最近三个接收文件在文件名下显示接收日期与时间，使用同一字体的小字辅助样式；新文件记录保存完成时间，旧文件沿用已有接收记录时间，重新进入后保留。统一设备名称及原有收发功能继续保留。
+> v3.2.5：充电提醒采用与信号提醒相同的 5 分钟波动过滤，反复连接、断开合并后只提醒最终变化；高电量滑块修正为 5% 刻度，默认阈值为 95%，旧 94% 设置自动迁移到 95%。
 
 > v3.0.1 安全升级（内部版本 28）：Bark 通道默认采用 AES-256-GCM 端到端加密，加密模式缺少密钥时停止发送。v3.2.0 起可在每个通道中主动确认风险后关闭加密。升级前请阅读 [配置与升级说明](V3_UPGRADE_GUIDE.txt)。加密模式下 Android 与 iPhone Bark 必须配置同一密钥；系统备份已禁用。企业机器人通道不具备此加密。
 
@@ -6,9 +6,9 @@
 
 基于 [SmsForwarder.cn / smsforwarder](https://github.com/Lucian-Wang/smsforwarder) 修改的非官方 Android 开源增强分支，修改基础为 v2.9.8，由 [thelemonsoap](https://github.com/thelemonsoap) 维护。原项目曾使用 `huahaotech/smsforwarder.cn` 地址，GitHub 当前 Fork 关联以上方上游仓库为准。
 
-**当前版本：3.2.4-bark.39，内部版本号 versionCode：39，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通，并在 Android 16 系统虚拟设备验证原生 TLS、页内重试与系统保存目录授权；你的 Android 17 手机及 iPhone 仍需安装后实测。**
+**当前版本：3.2.5-bark.40，内部版本号 versionCode：40，最低 Android 6.0。沿用原 Bark 签名与包名，可覆盖升级。LocalSend 已与官方 1.19.0 CLI 做本机双向互通，并在 Android 16 系统虚拟设备验证原生 TLS、页内重试与系统保存目录授权；你的 Android 17 手机及 iPhone 仍需安装后实测。**
 
-[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.2.4-bark.39.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [热点提醒](HOTSPOT_GUIDE.md) · [加密与密钥传输](BARK_ENCRYPTION_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
+[下载 APK](https://github.com/thelemonsoap/smsforwarder-ToBark/releases) · [本版说明](docs/releases/v3.2.5-bark.40.md) · [局域网分享指南](LOCALSEND_GUIDE.md) · [热点提醒](HOTSPOT_GUIDE.md) · [加密与密钥传输](BARK_ENCRYPTION_GUIDE.md) · [构建与发布说明](RELEASE.md) · [许可证](LICENSE.txt)
 
 ## 页面介绍
 
@@ -51,6 +51,8 @@
 - Bark 默认推荐端到端加密，可按通道确认风险后关闭；通道内提供生成密钥、通过 LocalSend 发送给接收设备及测试解密的步骤。
 - 设置 → 设备名称：文件传输与全部提醒共用同一名称，传输页快捷改名也同步更新。旧版 LocalSend 名称自动沿用；模板使用 `{{Device}}` 或 `{device}` 显示名称，SIM 信息与实际 Wi-Fi 名称单独保留。
 - 支持联系人姓名匹配、关键词和内容过滤、验证码提取、配置导入导出；新备份包含设备名称，旧备份缺少此字段时保留本机名称。
+- 充电提醒采用固定 5 分钟观察窗口：期间反复连接、断开只合并记录，到时与窗口前状态不同才提醒一次。首次启动、重新开启提醒或服务恢复时静默记录当前状态；关闭提醒会取消未发送任务。
+- 高电量默认阈值为 95%，旧版 94% 自动迁到 95%；滑块支持 95% 刻度，其他自定义阈值保留。
 - 电量按 10% 阶段提醒，未充电状态显示为“使用”。移动信号使用 5 分钟波动过滤，通话期间及结束后 30 秒保持信号提醒静默，连接 Wi-Fi 时暂停 LTE／5G 检测。
 - 纯黑界面、设置二级菜单、底部 dock 滑块、统一圆角；真实背景模糊限顶栏与 dock 内。
 - 半透明黑色桌面小组件，按发送成功与服务状态事件更新，无定时刷新；磨砂采用静态纹理，不包含壁纸实时模糊。
@@ -76,11 +78,11 @@
 使用 JDK 17、仓库自带的 Gradle Wrapper 8.4，以及 Android SDK 34。版本集中在根目录 `gradle.properties`：
 
 ```properties
-barkVersionName=3.2.4
-barkVersionCode=39
+barkVersionName=3.2.5
+barkVersionCode=40
 ```
 
-以上配置生成 3.2.4-bark.39。后续版本的内部编号必须大于 39；这个编号同时用于 Bark 后缀和 Android 内部版本号。
+以上配置生成 3.2.5-bark.40。后续版本的内部编号必须大于 40；这个编号同时用于 Bark 后缀和 Android 内部版本号。
 
 本机恢复自己保存的原签名备份后运行：
 

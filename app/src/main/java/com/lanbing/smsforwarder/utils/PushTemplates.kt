@@ -165,17 +165,17 @@ object PushMessageFactory {
         PushTemplateKind.HOTSPOT_ENABLED -> hotspot("iForwarder 热点", "Example1234", "2026-12-01 12:30:00", device)
         PushTemplateKind.SMS -> PushMessage(kind,"会议验证码：123456",mapOf("Sender" to "张三","Content" to "会议验证码：123456","Code" to "123456","Sim" to "SIM 1","Keyword" to "验证码","Time" to "2026-11-04 12:30:00","Channel" to "Bark", "Device" to device))
         else -> {
-            val percent=when(kind) { PushTemplateKind.BATTERY_LOW -> 20; PushTemplateKind.BATTERY_HIGH -> 90; else -> 50 }
+            val percent=when(kind) { PushTemplateKind.BATTERY_LOW -> 20; PushTemplateKind.BATTERY_HIGH -> 95; else -> 50 }
             val charging=kind != PushTemplateKind.BATTERY_STEP_DOWN && kind != PushTemplateKind.CHARGING_STOP && kind != PushTemplateKind.BATTERY_LOW
             val step=if (kind == PushTemplateKind.BATTERY_STEP_UP || kind == PushTemplateKind.BATTERY_STEP_DOWN) BatteryStep(50,kind == PushTemplateKind.BATTERY_STEP_UP) else null
             val message=when(kind) {
                 PushTemplateKind.BATTERY_LOW -> "【电量提醒】当前电量：20%，电量较低，请及时充电\n设备：SIM 1"
-                PushTemplateKind.BATTERY_HIGH -> "【电量提醒】当前电量：90%，电量充足\n设备：SIM 1"
+                PushTemplateKind.BATTERY_HIGH -> "【电量提醒】当前电量：95%，电量充足\n设备：SIM 1"
                 PushTemplateKind.CHARGING_START -> "【充电提醒】设备已开始USB充电，当前电量：50%\n设备：SIM 1"
                 PushTemplateKind.CHARGING_STOP -> "【充电提醒】设备已结束充电，当前电量：50%\n设备：SIM 1"
                 else -> formatBatteryStepReminder(50,step!!,charging,"SIM 1")
             }
-            battery(kind,message,percent,charging,"SIM 1",if (kind == PushTemplateKind.BATTERY_HIGH) 90 else 20,step,
+            battery(kind,message,percent,charging,"SIM 1",if (kind == PushTemplateKind.BATTERY_HIGH) 95 else 20,step,
                 "USB充电",time="2026-11-04 12:30:00",device=device)
         }
     }

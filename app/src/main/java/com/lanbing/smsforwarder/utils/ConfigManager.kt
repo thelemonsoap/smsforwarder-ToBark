@@ -335,7 +335,7 @@ object ConfigManager {
                 editor.putString(Constants.PREF_BATTERY_REMINDER_CHANNEL_ID, reminderChannelId)
             }
             editor.putInt(Constants.PREF_LOW_BATTERY_THRESHOLD, json.optInt("lowBatteryThreshold", Constants.DEFAULT_LOW_BATTERY_THRESHOLD))
-            editor.putInt(Constants.PREF_HIGH_BATTERY_THRESHOLD, json.optInt("highBatteryThreshold", Constants.DEFAULT_HIGH_BATTERY_THRESHOLD))
+            editor.putInt(Constants.PREF_HIGH_BATTERY_THRESHOLD, BatteryReminderSettings.highThreshold(json.optInt("highBatteryThreshold", Constants.DEFAULT_HIGH_BATTERY_THRESHOLD)))
             editor.putBoolean(Constants.PREF_START_ON_BOOT, json.optBoolean("startOnBoot", false))
             editor.putBoolean(Constants.PREF_CALL_REMINDER_ENABLED, json.optBoolean("callReminderEnabled", false))
             editor.putBoolean(Constants.PREF_MISSED_CALL_REMINDER_ENABLED, json.optBoolean("missedCallReminderEnabled", false))

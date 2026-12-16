@@ -201,7 +201,7 @@ class SmsForegroundService : Service() {
         if (shouldRegister) {
             if (stepEnabled) batteryMonitor.initializeStepBaseline()
             if (!batteryMonitor.isActive()) {
-                batteryMonitor.register(initializeChargingState = true)
+                batteryMonitor.register()
             }
         } else {
             if (batteryMonitor.isActive()) {

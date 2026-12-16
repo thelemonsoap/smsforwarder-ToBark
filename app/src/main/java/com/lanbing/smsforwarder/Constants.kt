@@ -121,7 +121,7 @@ object Constants {
     const val PREF_LAST_CHARGING_STATE_INITIALIZED = "last_charging_state_initialized"
     const val PREF_BATTERY_REMINDER_CHANNEL_ID = "battery_reminder_channel_id"
     const val DEFAULT_LOW_BATTERY_THRESHOLD = 10
-    const val DEFAULT_HIGH_BATTERY_THRESHOLD = 90
+    const val DEFAULT_HIGH_BATTERY_THRESHOLD = 95
 
     // 网络
     const val NETWORK_DEBOUNCE_MS = 2000L
