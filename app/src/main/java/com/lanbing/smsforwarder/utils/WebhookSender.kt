@@ -80,7 +80,8 @@ object WebhookSender {
         channelName: String? = null,
         senderContactName: String? = null,
         encryptionKey: String? = null,
-        encryptBark: Boolean = true
+        encryptBark: Boolean = true,
+        deviceName: String = ""
     ): ForwardResult {
         val params = MessageTemplateRenderer.TemplateParams(
             sender = sender,
@@ -89,7 +90,8 @@ object WebhookSender {
             verificationCode = if (highlightVerificationCode) VerificationCodeExtractor.extract(content) else null,
             matchedKeyword = matchedKeyword,
             channelName = channelName,
-            contactName = senderContactName
+            contactName = senderContactName,
+            deviceName = deviceName
         )
 
         val json = when (type) {
@@ -105,14 +107,15 @@ object WebhookSender {
     /**
      * 发送测试消息到指定 Webhook（用于验证通道配置是否正确）
      */
-    fun sendTestMessage(webhookUrl: String, type: ChannelType, channelName: String? = null, encryptionKey: String? = null, encryptBark: Boolean = true): ForwardResult {
+    fun sendTestMessage(webhookUrl: String, type: ChannelType, channelName: String? = null, encryptionKey: String? = null, encryptBark: Boolean = true, deviceName: String = ""): ForwardResult {
         val params = MessageTemplateRenderer.TemplateParams(
             sender = "10086",
             content = "【iForwarder】这是一条测试消息，用于验证通道配置是否正常。\n如果您收到此消息，说明配置成功！",
             receiverPhone = null,
             verificationCode = "123456",
             matchedKeyword = "测试",
-            channelName = channelName
+            channelName = channelName,
+            deviceName = deviceName
         )
 
         val json = when (type) {

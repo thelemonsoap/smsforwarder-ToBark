@@ -116,7 +116,8 @@ internal fun PushTemplateEditor(kind: PushTemplateKind, appName: String?, initia
     val valid = MessageTemplateRenderer.validateTemplate(value.text) && value.text.length <= PushTemplates.MAX_TEMPLATE_LENGTH
     val variables = remember(kind) { PushTemplates.variables(kind) }
     val unknown = TemplateTokens.names(value.text).filter { name -> variables.none { it.name.equals(name,ignoreCase=true) } }
-    val example = remember(kind,appName) { PushMessageFactory.example(kind,appName ?: "微信") }
+    val deviceName = rememberDeviceName()
+    val example = remember(kind,appName,deviceName) { PushMessageFactory.example(kind,appName ?: "微信", deviceName) }
     val preview = remember(value.text,example) { PushTemplates.render(value.text,example.values + ("Channel" to "Bark"),example.defaultMessage) }
     Dialog(onDismissRequest=onDismiss,properties=DialogProperties(usePlatformDefaultWidth=false)) {
         Surface(Modifier.fillMaxWidth().padding(horizontal=16.dp).heightIn(max=(LocalConfiguration.current.screenHeightDp * .90f).dp)

@@ -6,6 +6,7 @@ import android.net.Uri
 import android.net.wifi.WifiManager
 import androidx.core.content.ContextCompat
 import com.lanbing.smsforwarder.Constants
+import com.lanbing.smsforwarder.utils.DeviceNameSettings
 import kotlinx.coroutines.*
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -30,8 +31,9 @@ class LocalSendManager internal constructor(
     private val identityProvider: () -> LocalSendTls.Identity = LocalSendTls::identity
 ) {
     private val prefs = context.getSharedPreferences("localsend_preferences_v1", Context.MODE_PRIVATE)
+    private val devicePrefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
     private val stateLock = Any()
-    private val _state = MutableStateFlow(LocalSendState(alias = prefs.getString("alias", android.os.Build.MODEL).orEmpty(),
+    private val _state = MutableStateFlow(LocalSendState(alias = DeviceNameSettings.read(context),
         destination = if (prefs.getString("destination", null) == null) "应用内接收文件夹" else prefs.getString("destination_name", "已授权的文件夹").orEmpty(),
         destinationConfigured = prefs.getBoolean("destination_configured", prefs.contains("destination")),
         gallery = prefs.getBoolean("gallery", true), autoTrusted = prefs.getBoolean("auto_trusted", false), pinEnabled = prefs.getBoolean("pin_enabled", false),
@@ -59,7 +61,13 @@ class LocalSendManager internal constructor(
     private var pinItems: List<ShareItem> = emptyList()
     private val pins = mutableMapOf<String, String>()
 
-    init { loadHistory() }
+    private val nameListener = android.content.SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
+        if (key == DeviceNameSettings.KEY) {
+            patch { it.copy(alias = DeviceNameSettings.read(context)) }
+            announce()
+        }
+    }
+    init { loadHistory(); devicePrefs.registerOnSharedPreferenceChangeListener(nameListener) }
 
     private fun patch(change: (LocalSendState) -> LocalSendState) = synchronized(stateLock) { _state.value = change(_state.value) }
     private fun error(message: String?) { patch { it.copy(error = message, busy = false) } }
@@ -75,7 +83,7 @@ class LocalSendManager internal constructor(
             trustedDevices = if (value) s.trustedDevices + (peer.fingerprint to peer.alias) else s.trustedDevices - peer.fingerprint) }
     }
     fun forget(fingerprint: String) = trust(LocalPeer("", alias = "", fingerprint = fingerprint), false)
-    fun setAlias(alias: String) { val name = alias.trim().filter { it.code >= 32 }.take(64); if (name.isEmpty()) return; prefs.edit().putString("alias", name).apply(); patch { it.copy(alias = name) }; announce() }
+    fun setAlias(alias: String) { val name = DeviceNameSettings.save(context, alias) ?: return; patch { it.copy(alias = name) } }
     fun setGallery(value: Boolean) { prefs.edit().putBoolean("gallery", value).apply(); patch { it.copy(gallery = value) } }
     fun setAutoTrusted(value: Boolean) { prefs.edit().putBoolean("auto_trusted", value).apply(); patch { it.copy(autoTrusted = value) } }
     fun setPinEnabled(value: Boolean) { if (value) pinValue(); prefs.edit().putBoolean("pin_enabled", value).apply(); patch { it.copy(pinEnabled = value) } }
@@ -529,7 +537,7 @@ class LocalSendManager internal constructor(
         val json = JSONArray()
         _state.value.history.forEach { entry ->
             val results = JSONArray()
-            entry.results.filter { it.uri != null }.take(200).forEach { file -> results.put(JSONObject().put("id", file.id).put("name", file.name).put("size", file.size).put("mime", file.mime).put("uri", file.uri.toString()).put("note", file.note)) }
+            entry.results.filter { it.uri != null }.take(200).forEach { file -> results.put(JSONObject().put("id", file.id).put("name", file.name).put("size", file.size).put("mime", file.mime).put("uri", file.uri.toString()).put("note", file.note).put("receivedAt", file.receivedAt)) }
             json.put(JSONObject().put("id", entry.id).put("incoming", entry.incoming).put("peer", entry.peer).put("names", JSONArray(entry.names.take(200))).put("bytes", entry.bytes).put("status", entry.status).put("time", entry.time).put("results", results))
         }
         prefs.edit().putString("history", json.toString()).apply()
@@ -542,7 +550,7 @@ class LocalSendManager internal constructor(
             val entries = (0 until minOf(array.length(), 50)).map { i ->
                 val o = array.getJSONObject(i); val names = o.getJSONArray("names"); val files = o.optJSONArray("results") ?: JSONArray()
                 TransferEntry(o.getString("id"), o.getBoolean("incoming"), o.getString("peer"), (0 until names.length()).map(names::getString), o.getLong("bytes"), o.getString("status"), o.getLong("time"),
-                    (0 until files.length()).map { j -> val f = files.getJSONObject(j); SharedResult(f.getString("id"), f.getString("name"), f.getString("mime"), f.getLong("size"), Uri.parse(f.getString("uri")), note = f.optString("note")) })
+                    (0 until files.length()).map { j -> val f = files.getJSONObject(j); SharedResult(f.getString("id"), f.getString("name"), f.getString("mime"), f.getLong("size"), Uri.parse(f.getString("uri")), note = f.optString("note"), receivedAt = f.optLong("receivedAt", o.getLong("time"))) })
             }
             patch { it.copy(history = entries) }
             pruneReceivedFileFlags()

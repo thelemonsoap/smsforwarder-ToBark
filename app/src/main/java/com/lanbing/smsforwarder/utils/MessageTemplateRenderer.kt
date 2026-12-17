@@ -45,7 +45,8 @@ object MessageTemplateRenderer {
         val matchedKeyword: String? = null,
         val channelName: String? = null,
         val timestamp: Long = System.currentTimeMillis(),
-        val contactName: String? = null
+        val contactName: String? = null,
+        val deviceName: String = ""
     ) {
         val senderLabel: String get() = ContactIdentity.label(sender, contactName)
     }
@@ -65,7 +66,7 @@ object MessageTemplateRenderer {
         val values = mapOf(
             "sender" to params.senderLabel, "content" to params.content, "time" to timeStr,
             "sim" to (params.receiverPhone ?: ""), "code" to (params.verificationCode ?: ""),
-            "keyword" to (params.matchedKeyword ?: ""), "channel" to (params.channelName ?: "")
+            "keyword" to (params.matchedKeyword ?: ""), "channel" to (params.channelName ?: ""), "device" to params.deviceName
         )
         return TemplateTokens.render(template, values)
     }
@@ -94,6 +95,7 @@ object MessageTemplateRenderer {
         if (showSenderPhone) {
             parts.add("来自: ${params.senderLabel}")
         }
+        if (params.deviceName.isNotBlank()) parts.add("设备：${params.deviceName}")
         parts.add(params.content)
 
         return parts.joinToString("\n")
@@ -122,7 +124,8 @@ object MessageTemplateRenderer {
         "{sim}" to "本机号码/SIM 卡",
         "{code}" to "验证码（提取到的）",
         "{keyword}" to "命中的关键词",
-        "{channel}" to "通道名称"
+        "{channel}" to "通道名称",
+        "{device}" to "统一设备名称"
     )
 
     /**

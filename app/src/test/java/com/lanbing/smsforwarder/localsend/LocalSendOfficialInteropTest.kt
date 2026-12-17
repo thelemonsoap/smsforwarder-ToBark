@@ -30,6 +30,7 @@ class LocalSendOfficialInteropTest {
         FileProvider().attachInfo(context, checkNotNull(context.packageManager.resolveContentProvider(authority, android.content.pm.PackageManager.GET_META_DATA)))
         context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE).edit().putBoolean(Constants.PREF_PRIVACY_AGREED, true).commit()
         val alias = "SMSForwarder-Interop-${java.util.UUID.randomUUID().toString().take(8)}"
+        com.lanbing.smsforwarder.utils.DeviceNameSettings.save(context, alias)
         context.getSharedPreferences("localsend_preferences_v1", Context.MODE_PRIVATE).edit().clear().putString("alias", alias).putBoolean("gallery", false).commit()
         ShadowStatFs.registerStats(context.filesDir.path, 4096, 1_000_000, 1_000_000)
         return LocalSendManager(context) { LocalSendSecurityTest.identity("SMSForwarder-Interop") }.also { it.setDestination(null); it.startBlocking() }
@@ -68,11 +69,20 @@ class LocalSendOfficialInteropTest {
             File(folder, "照片").mkdirs()
             File(folder, "照片/original.jpg").writeBytes(bytes)
             File(folder, "说明.txt").writeText("保持文件夹结构")
+            val beforeReceiving = System.currentTimeMillis()
             send(folder.path)
             val results = manager.state.value.results
             assertEquals(setOf("旅行/照片/original.jpg", "旅行/说明.txt"), results.map { it.name }.toSet())
             assertArrayEquals(bytes, context.contentResolver.openInputStream(results.first { it.name.endsWith(".jpg") }.uri!!)!!.use { it.readBytes() })
             assertTrue(manager.state.value.history.take(2).all { it.status == "已完成" })
+            assertTrue(results.all { it.receivedAt in beforeReceiving..System.currentTimeMillis() })
+            waitFor("Per-file receive times were not saved") {
+                val saved = org.json.JSONArray(context.getSharedPreferences("localsend_preferences_v1", Context.MODE_PRIVATE).getString("history", "[]"))
+                    .optJSONObject(0)?.optJSONArray("results")
+                saved != null && saved.length() == results.size && (0 until saved.length()).all { saved.getJSONObject(it).has("receivedAt") }
+            }
+            val restored = LocalSendManager(context).state.value.history.first().results
+            assertEquals(results.associate { it.uri to it.receivedAt }, restored.associate { it.uri to it.receivedAt })
         } finally { processes.filter { it.isAlive }.forEach { it.destroyForcibly() }; manager.stop() }
     }
 

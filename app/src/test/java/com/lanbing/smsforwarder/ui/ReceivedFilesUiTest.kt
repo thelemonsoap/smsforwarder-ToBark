@@ -28,10 +28,17 @@ class ReceivedFilesUiTest {
     @get:Rule val rule = createComposeRule()
     @Test fun fileRowsOpenDirectlyAndCollapsingDoesNotDeleteThem() {
         val files = listOf("收到的应用.apk", "收到的文档.pdf").mapIndexed { index, name ->
-            SharedResult(id = "$index", name = name, mime = "application/octet-stream", size = 123, uri = Uri.parse("content://files/$index"))
+            SharedResult(id = "$index", name = name, mime = "application/octet-stream", size = 123, uri = Uri.parse("content://files/$index"), receivedAt = 1_700_000_000_000L + index * 60_000)
         }
         val opened = mutableListOf<String>(); var shared = false
         rule.setContent { LiquidGlassTheme(dark = true) { ReceivedFilesCard(LocalSendState(results = files), { opened += it.name }, {}, {}, {}, { shared = true }) } }
+        files.forEach { file ->
+            val time = "接收于 ${java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.getDefault()).format(java.util.Date(file.receivedAt))}"
+            rule.onNodeWithText(time).assertIsDisplayed()
+            val nameBounds = rule.onNodeWithText(file.name, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            val timeBounds = rule.onNodeWithText(time, useUnmergedTree = true).fetchSemanticsNode().boundsInRoot
+            assertTrue("Receipt time belongs below the filename", timeBounds.top >= nameBounds.bottom)
+        }
         rule.onNodeWithText("安装").performClick()
         rule.onNodeWithText("收到的文档.pdf").performClick()
         assertEquals(files.map { it.name }, opened)

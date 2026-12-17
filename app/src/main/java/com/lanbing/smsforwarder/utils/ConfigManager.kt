@@ -46,6 +46,7 @@ object ConfigManager {
     fun generateConfigJson(config: ExportConfig): String {
         return JSONObject().apply {
             put("version", BuildConfig.VERSION_NAME)
+            config.deviceName?.let { put("deviceName", DeviceNameSettings.normalize(it)) }
             put("exportTime", SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.getDefault()).format(Date()))
 
             val channelsArr = JSONArray()
@@ -226,8 +227,13 @@ object ConfigManager {
             val json = JSONObject(jsonStr)
 
             // Validate new template fields before any channel/config write takes effect.
-            val pushTemplates = PushTemplates.importedMap(json, "pushTemplates")
+            val pushTemplates = PushTemplates.importedMap(json, "pushTemplates")?.let(DeviceNameSettings::migrateTemplates)
             val appTemplates = PushTemplates.importedMap(json, "appNotificationTemplates")
+            val deviceName = if (json.has("deviceName") && !json.isNull("deviceName")) {
+                val raw = json.get("deviceName")
+                require(raw is String) { "设备名称必须是文本" }
+                DeviceNameSettings.normalize(raw).also { require(it.isNotBlank()) { "设备名称不能为空" } }
+            } else null
 
             val channels = mutableListOf<Channel>()
             val channelsArr = json.optJSONArray("channels") ?: JSONArray()
@@ -329,7 +335,7 @@ object ConfigManager {
                 editor.putString(Constants.PREF_BATTERY_REMINDER_CHANNEL_ID, reminderChannelId)
             }
             editor.putInt(Constants.PREF_LOW_BATTERY_THRESHOLD, json.optInt("lowBatteryThreshold", Constants.DEFAULT_LOW_BATTERY_THRESHOLD))
-            editor.putInt(Constants.PREF_HIGH_BATTERY_THRESHOLD, json.optInt("highBatteryThreshold", Constants.DEFAULT_HIGH_BATTERY_THRESHOLD))
+            editor.putInt(Constants.PREF_HIGH_BATTERY_THRESHOLD, BatteryReminderSettings.highThreshold(json.optInt("highBatteryThreshold", Constants.DEFAULT_HIGH_BATTERY_THRESHOLD)))
             editor.putBoolean(Constants.PREF_START_ON_BOOT, json.optBoolean("startOnBoot", false))
             editor.putBoolean(Constants.PREF_CALL_REMINDER_ENABLED, json.optBoolean("callReminderEnabled", false))
             editor.putBoolean(Constants.PREF_MISSED_CALL_REMINDER_ENABLED, json.optBoolean("missedCallReminderEnabled", false))
@@ -381,6 +387,7 @@ object ConfigManager {
                 editor.putString(Constants.PREF_CUSTOM_SIM2_PHONE, sim2Phone)
             }
 
+            if (deviceName != null) editor.putString(DeviceNameSettings.KEY, deviceName)
             editor.apply()
             context.sendBroadcast(android.content.Intent(com.lanbing.smsforwarder.SmsForegroundService.ACTION_UPDATE).setPackage(context.packageName))
             NotificationSettings.requestConnection(context)

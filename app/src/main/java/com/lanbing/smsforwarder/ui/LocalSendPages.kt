@@ -343,7 +343,12 @@ private fun mediaIcon(mime: String): ImageVector = when {
         } }
         item { Text("保持局域网接收会使用前台通知。iPhone 接收端请打开 LocalSend，不能保证锁屏后持续接收。", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }
     }
-    if (aliasDialog) AlertDialog(onDismissRequest = { aliasDialog = false }, title = { Text("设备名称") }, text = { OutlinedTextField(alias, { alias = it.take(64) }, label = { Text("附近设备看到的名称") }, modifier = Modifier.fillMaxWidth()) }, confirmButton = { TextButton(onClick = { manager.setAlias(alias); aliasDialog = false }, enabled = alias.isNotBlank()) { Text("保存") } }, dismissButton = { TextButton(onClick = { aliasDialog = false }) { Text("取消") } })
+    if (aliasDialog) AlertDialog(onDismissRequest = { aliasDialog = false }, title = { Text("统一设备名称") }, text = {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedTextField(alias, { alias = it.take(64) }, singleLine = true, label = { Text("设备名称") }, modifier = Modifier.fillMaxWidth())
+            Text("文件传输与全部提醒共用此名称，保存后同步更新。", style = MaterialTheme.typography.bodySmall)
+        }
+    }, confirmButton = { TextButton(onClick = { manager.setAlias(alias); aliasDialog = false }, enabled = com.lanbing.smsforwarder.utils.DeviceNameSettings.normalize(alias).isNotBlank()) { Text("保存") } }, dismissButton = { TextButton(onClick = { aliasDialog = false }) { Text("取消") } })
 }
 
 @Composable private fun LocalSendReceivedText(result: SharedResult, manager: LocalSendManager, onSave: () -> Unit) {
@@ -396,6 +401,7 @@ private fun mediaIcon(mime: String): ImageVector = when {
                             Icon(if (ReceivedFileOpener.isApk(result)) Icons.Outlined.Android else mediaIcon(ReceivedFileOpener.mime(result)), null, Modifier.size(26.dp))
                             Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
                                 Text(result.name, style = MaterialTheme.typography.bodyMedium, maxLines = 2, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
+                                Text("接收于 ${SimpleDateFormat("yyyy-MM-dd HH:mm", Locale.getDefault()).format(Date(result.receivedAt))}", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(result.note.ifBlank { shareSize(result.size) }, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
                             }
                             TextButton(enabled = !busy, onClick = { onOpen(result) }) { Text(if (busy) "删除中" else if (ReceivedFileOpener.isApk(result)) "安装" else "打开") }
@@ -448,12 +454,10 @@ private fun mediaIcon(mime: String): ImageVector = when {
 
 @Composable fun LocalSendSettingsPage(manager: LocalSendManager) {
     val state by manager.state.collectAsState()
-    var alias by remember(state.alias) { mutableStateOf(state.alias) }
     LazyColumn(Modifier.fillMaxSize().padding(horizontal = 16.dp), contentPadding = glassPagePadding(), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         item { LiquidPageHeading("局域网分享", "设备、接收与隐私") }
+        item { DeviceNameCard() }
         item { ShareCard {
-            OutlinedTextField(alias, { alias = it.take(64) }, label = { Text("设备名称") }, modifier = Modifier.fillMaxWidth())
-            Button(onClick = { manager.setAlias(alias) }, enabled = alias.isNotBlank()) { Text("保存名称") }
             Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("已确认设备自动接收"); Text("仅对核验并记住的设备有效，文本始终询问", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(state.autoTrusted, manager::setAutoTrusted) }
             Row(verticalAlignment = Alignment.CenterVertically) { Column(Modifier.weight(1f)) { Text("接收需要 PIN"); Text("对方需要输入本机显示的 PIN", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant) }; Switch(state.pinEnabled, manager::setPinEnabled) }
             if (state.pinEnabled) SelectionContainer { Text("接收 PIN：${manager.pinValue()}", style = MaterialTheme.typography.titleMedium) }

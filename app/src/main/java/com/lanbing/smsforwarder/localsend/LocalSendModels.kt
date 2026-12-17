@@ -29,7 +29,7 @@ data class IncomingOffer(
 data class SharedResult(
     val id: String = UUID.randomUUID().toString(), val name: String,
     val mime: String, val size: Long, val uri: Uri? = null, val text: String? = null,
-    val note: String = ""
+    val note: String = "", val receivedAt: Long = System.currentTimeMillis()
 )
 
 data class TransferEntry(

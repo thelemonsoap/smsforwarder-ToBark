@@ -35,7 +35,7 @@ import java.util.concurrent.Executors
  * 2. 调用 register() 开始监听
  * 3. 调用 unregister() 停止监听
  */
-class BatteryMonitor(private val context: Context) {
+class BatteryMonitor internal constructor(private val context: Context, private val sendExecutor: java.util.concurrent.Executor = executor) {
 
     companion object {
         private const val TAG = "BatteryMonitor"
@@ -43,6 +43,7 @@ class BatteryMonitor(private val context: Context) {
     }
 
     private var isRegistered = false
+    private val chargingMonitor = ChargingReminderMonitor(context) { reading, current -> sendChargingReminder(reading, current) }
 
     private val batteryReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
@@ -51,6 +52,7 @@ class BatteryMonitor(private val context: Context) {
                 val action = intent.action
                 if (action != Intent.ACTION_BATTERY_CHANGED) return
 
+                chargingMonitor.observe(intent)
                 val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
                 val batteryEnabled = prefs.getBoolean(Constants.PREF_BATTERY_REMINDER_ENABLED, false)
                 val chargingReminderEnabled = prefs.getBoolean(Constants.PREF_CHARGING_REMINDER_ENABLED, false)
@@ -140,35 +142,7 @@ class BatteryMonitor(private val context: Context) {
                     LogStore.append(context, "连续电量提醒：${if (step.ascending) "上升" else "下降"}经过 ${step.threshold}%，当前 $batteryPercent%")
                 }
 
-                // 充电状态变化监测（独立于电量提醒主开关）
-                if (chargingReminderEnabled) {
-                    val lastChargingState = prefs.getBoolean(Constants.PREF_LAST_CHARGING_STATE, false)
 
-                    if (isCharging && !lastChargingState) {
-                        val chargeType = when {
-                            plugged == BatteryManager.BATTERY_PLUGGED_AC -> "AC充电"
-                            plugged == BatteryManager.BATTERY_PLUGGED_USB -> "USB充电"
-                            plugged == BatteryManager.BATTERY_PLUGGED_WIRELESS -> "无线充电"
-                            status == BatteryManager.BATTERY_STATUS_CHARGING -> "充电"
-                            else -> "充电"
-                        }
-                        var message = "【充电提醒】设备已开始${chargeType}，当前电量：$batteryPercent%"
-                        if (phoneInfo.isNotEmpty()) {
-                            message += "\n设备：$phoneInfo"
-                        }
-                        sendBatteryReminder(context, PushMessageFactory.battery(PushTemplateKind.CHARGING_START, message, batteryPercent, isCharging, phoneInfo, chargeType = chargeType))
-                        prefs.edit().putBoolean(Constants.PREF_LAST_CHARGING_STATE, true).apply()
-                        LogStore.append(context, "充电提醒：已开始${chargeType}，电量 $batteryPercent%")
-                    } else if (!isCharging && lastChargingState) {
-                        var message = "【充电提醒】设备已结束充电，当前电量：$batteryPercent%"
-                        if (phoneInfo.isNotEmpty()) {
-                            message += "\n设备：$phoneInfo"
-                        }
-                        sendBatteryReminder(context, PushMessageFactory.battery(PushTemplateKind.CHARGING_STOP, message, batteryPercent, isCharging, phoneInfo))
-                        prefs.edit().putBoolean(Constants.PREF_LAST_CHARGING_STATE, false).apply()
-                        LogStore.append(context, "充电提醒：已结束充电，电量 $batteryPercent%")
-                    }
-                }
             } catch (t: Throwable) {
                 Log.e(TAG, "处理电量变化失败", t)
             }
@@ -178,7 +152,6 @@ class BatteryMonitor(private val context: Context) {
     /**
      * 注册电量监听器
      *
-     * @param initializeChargingState 是否初始化充电状态（首次注册时调用）
      */
     /** Seed enable/import while the receiver is already registered, without waiting for another change. */
     fun initializeStepBaseline() {
@@ -192,15 +165,13 @@ class BatteryMonitor(private val context: Context) {
         }
     }
 
-    fun register(initializeChargingState: Boolean = false) {
+    fun register() {
         if (isRegistered) return
         try {
             val batteryFilter = IntentFilter(Intent.ACTION_BATTERY_CHANGED)
             context.registerReceiver(batteryReceiver, batteryFilter)
             isRegistered = true
-            if (initializeChargingState) {
-                initChargingState()
-            }
+            chargingMonitor.start()
             LogStore.append(context, "电量监听器已注册")
         } catch (t: Throwable) {
             Log.w(TAG, "注册电量监听器失败", t)
@@ -211,6 +182,7 @@ class BatteryMonitor(private val context: Context) {
      * 注销电量监听器
      */
     fun unregister() {
+        chargingMonitor.stop()
         if (!isRegistered) return
         try {
             context.unregisterReceiver(batteryReceiver)
@@ -224,45 +196,26 @@ class BatteryMonitor(private val context: Context) {
      */
     fun isActive(): Boolean = isRegistered
 
-    /**
-     * 初始化充电状态（首次注册时调用，避免初始状态误触发提醒）
-     */
-    private fun initChargingState() {
-        try {
-            val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
-            val chargingReminderEnabled = prefs.getBoolean(Constants.PREF_CHARGING_REMINDER_ENABLED, false)
-            if (!chargingReminderEnabled) return
-
-            val lastStateInitialized = prefs.getBoolean(Constants.PREF_LAST_CHARGING_STATE_INITIALIZED, false)
-            if (lastStateInitialized) return
-
-            val batteryIntent = context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-            val isCharging = if (batteryIntent != null) {
-                val plugged = batteryIntent.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0)
-                val status = batteryIntent.getIntExtra(BatteryManager.EXTRA_STATUS, BatteryManager.BATTERY_STATUS_UNKNOWN)
-                plugged != 0 || status == BatteryManager.BATTERY_STATUS_CHARGING
-            } else {
-                false
-            }
-
-            prefs.edit()
-                .putBoolean(Constants.PREF_LAST_CHARGING_STATE, isCharging)
-                .putBoolean(Constants.PREF_LAST_CHARGING_STATE_INITIALIZED, true)
-                .apply()
-            LogStore.append(context, "初始化充电状态: isCharging=$isCharging")
-        } catch (t: Throwable) {
-            Log.w(TAG, "初始化充电状态失败", t)
-        }
+    private fun sendChargingReminder(reading: ChargingReading, current: () -> Boolean) {
+        if (!current()) return
+        val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
+        val phoneInfo = SimInfoUtils.getSimPhoneInfo(context, prefs)
+        val body = if (reading.charging) "设备已开始${reading.chargeType}" else "设备已结束充电"
+        val message = "【充电提醒】$body，当前电量：${reading.percent}%" + if (phoneInfo.isNotBlank()) "\n设备：$phoneInfo" else ""
+        sendBatteryReminder(context, PushMessageFactory.battery(
+            if (reading.charging) PushTemplateKind.CHARGING_START else PushTemplateKind.CHARGING_STOP,
+            message, reading.percent, reading.charging, phoneInfo, chargeType = reading.chargeType), current)
+        LogStore.append(context, "充电状态经5分钟确认：${if (reading.charging) "充电中" else "使用"}，电量 ${reading.percent}%")
     }
 
     /**
      * 发送电量/充电提醒消息到配置的通道
      */
-    private fun sendBatteryReminder(context: Context, message: PushMessage) {
-        executor.execute {
+    private fun sendBatteryReminder(context: Context, message: PushMessage, current: () -> Boolean = { true }) {
+        sendExecutor.execute {
             try {
                 val prefs = context.getSharedPreferences(Constants.PREFS_NAME, Context.MODE_PRIVATE)
-                if (!prefs.getBoolean(Constants.PREF_ENABLED, false) || !prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false)) return@execute
+                if (!current() || !prefs.getBoolean(Constants.PREF_ENABLED, false) || !prefs.getBoolean(Constants.PREF_PRIVACY_AGREED, false)) return@execute
                 val channels = ChannelLoader.loadChannels(prefs)
                 if (channels.isEmpty()) {
                     LogStore.append(context, "电量提醒：未配置转发通道，提醒无法发送，请先配置通道")
@@ -288,6 +241,7 @@ class BatteryMonitor(private val context: Context) {
                 }
 
                 targetChannels.forEach { channel ->
+                    if (!current()) return@execute
                     try {
                         val result = WebhookSender.sendTextMessage(channel.target, message.render(prefs, channel.name), channel.type, BarkKeyStore.read(context, channel.id), messageKind = message.kind.forwardedMessageKind, encryptBark = BarkKeyStore.shouldEncrypt(context, channel))
                         if (result.success) {

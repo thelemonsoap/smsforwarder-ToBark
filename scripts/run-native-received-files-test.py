@@ -82,6 +82,7 @@ device('shell', 'cmd', 'appops', 'set', package, 'REQUEST_INSTALL_PACKAGES', 'de
 device('shell', 'svc', 'power', 'stayon', 'true')
 device('shell', 'input', 'keyevent', 'KEYCODE_WAKEUP')
 device('shell', 'wm', 'dismiss-keyguard')
+device('shell', 'input', 'keyevent', 'KEYCODE_HOME')
 command = [adb, '-s', args.serial, 'shell', 'am', 'instrument', '-w', '-r', '-e', 'class',
            'com.lanbing.smsforwarder.ReceivedFileNativeTest',
            '-e', 'session', session,
@@ -116,7 +117,10 @@ with report.open('wb') as log:
             if phase == 'receive':
                 install = find(items, '安装')
                 if install is not None:
-                    if unobscured(install, items): capture('.receive'); tap(install); phase = 'permission'
+                    if unobscured(install, items):
+                        assert any(re.fullmatch(r'接收于 \d{4}-\d{2}-\d{2} \d{2}:\d{2}', label) for label in labels)
+                        print('Received time labels verified in the real receive page.', flush=True)
+                        capture('.receive'); tap(install); phase = 'permission'
                     else: scroll(items)
                 elif find(items, '允许接收') is None and find(items, '接收') is not None:
                     tap(find(items, '接收'))
